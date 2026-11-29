@@ -8,23 +8,15 @@
 const float tauForHereOnlyIdkWhyItWontImport = 6.28318530718;  // Self explanitory
 
 
-uniform sampler2D shadowtex0;
-uniform sampler2D shadowtex1;
-uniform sampler2D shadowcolor0;
-
-uniform mat4 shadowProjection;
-uniform vec3 cameraPosition;
-
-
-#ifdef RTX_SHADOW_CULLING
-    #define SHADOW_Z_SCALE 1.0
-#else
+#if !defined RTX_SHADOW_CULLING || !defined RTX_SHADOWS
     #define SHADOW_Z_SCALE 0.5
+#else
+    #define SHADOW_Z_SCALE 1.0
 #endif
 
 
 vec3 distortShadowClipPos(in vec3 shadowClipPos){
-    #ifndef RTX_SHADOW_CULLING
+    #if !defined RTX_SHADOW_CULLING || !defined RTX_SHADOWS
         float distortionFactor = length(shadowClipPos.xy);
         distortionFactor += 0.1;
 

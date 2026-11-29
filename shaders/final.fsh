@@ -7,7 +7,6 @@
 #endif
 #ifdef VERTEX_COUNT_DEBUG
     #include "lib/vertex_util.glsl"
-    uniform float viewWidth;
 #endif
 #ifdef RADIX_SORT_DEBUG
     #define BVH_TRACE_ONLY
@@ -25,15 +24,8 @@
 #endif
 #ifdef TRACE_DEBUG
     #include "lib/rtx.glsl"
-    uniform mat4 gbufferProjectionInverse;
-    uniform mat4 gbufferModelViewInverse;
-#endif
-#ifdef ENTITY_ATLAS_DEBUG
-    uniform image2D entityAtlasSampler;
 #endif
 
-uniform sampler2D colortex0;
-uniform sampler2D skyLutSampler;
 
 in vec2 texcoord;
 

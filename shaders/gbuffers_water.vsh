@@ -4,18 +4,13 @@
 #include "lib/waves.glsl"
 
 
-uniform vec3 cameraPosition;
-uniform float frameTimeCounter;
-uniform mat4 gbufferModelView;
-uniform mat4 gbufferModelViewInverse;
-
+in vec3 mc_Entity;
 
 out vec2 texcoord;
 out vec2 lmcoord;
 out vec4 glcolor;
 out vec3 vNormal;
 out vec3 vWorldPos;
-in vec3 mc_Entity;
 flat out float vIsWater;
 
 

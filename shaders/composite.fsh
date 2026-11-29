@@ -1,30 +1,12 @@
 #version 430 compatibility
 
+#include "lib/common.glsl"
 #include "lib/settings.glsl"
 #include "lib/random.glsl"
+#include "lib/shadow_util.glsl"
 #include "lib/sky.glsl"
 #include "lib/pbr.glsl"
 #include "lib/lighting.glsl"
-
-
-uniform sampler2D colortex0;  // albedo
-uniform sampler2D colortex1;  // view space normal
-uniform sampler2D colortex2;  // lightmap (x = block, y = sky)
-uniform sampler2D colortex3;  // pbr
-
-uniform sampler2D depthtex0;
-
-
-uniform mat4 gbufferProjectionInverse;
-uniform mat4 gbufferModelViewInverse;
-uniform mat4 shadowModelView;
-
-uniform vec3 shadowLightPosition;
-uniform vec3 sunPosition;
-
-uniform vec3 upPosition;
-uniform vec3 fogColor;
-uniform float far;
 
 
 in vec2 texcoord;

@@ -13,6 +13,9 @@ void main() {
         if (i > 0) return;
 
         uint tc = TriCounter.frameVertexCount;
+        TriCounter.quadCount = min(TriCounter.vertexCount >> 2u, uint(MAX_QUADS));
+        TriCounter.dynamicQuadCount = min(TriCounter.dynamicVertexCount >> 2u, uint(MAX_QUADS_DYNAMIC));
+
         TriCounter.rebuildFlag = TriCounter.vertexCountPrev == tc? 0u : 1u;
         TriCounter.vertexCountPrev = tc;
     #else

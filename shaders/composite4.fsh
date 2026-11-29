@@ -27,7 +27,7 @@ void main() {
     float rough = getDenoiseRoughness(px);
     bool translucent = hasTranslucentSurface(px);
 
-    if (depth >= 1.0 || rough < 0.02) { outRefl = c0; return; }
+    if (depth >= 1.0) { outRefl = c0; return; }
 
     vec3 n = getDenoiseNormal(px);
     vec3 pos = getViewPos(texcoord, depth);

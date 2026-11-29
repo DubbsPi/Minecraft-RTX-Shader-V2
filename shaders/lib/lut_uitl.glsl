@@ -2,9 +2,6 @@
 #define INCLUDE_LUT_UTIL
 
 
-uniform sampler2D skyLutSampler;
-
-
 vec3 equirectToDir(in vec2 uv) {
     float longitude = (uv.x * 2.0 - 1.0) * PI;
     float latitude = (uv.y - 0.5) * PI;

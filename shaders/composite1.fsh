@@ -1,42 +1,16 @@
 #version 430 compatibility
 
+#include "lib/common.glsl"
 #include "lib/settings.glsl"
 #include "lib/random.glsl"
 #include "lib/ssr.glsl"
 #include "lib/sky.glsl"
 #include "lib/pbr.glsl"
-#include "lib/common.glsl"
 
 #ifdef RTX_FEATURES
 #include "lib/vertex_util.glsl"
 #include "lib/rtx.glsl"
 #endif
-
-
-uniform sampler2D colortex0;  // opaque scene
-uniform sampler2D colortex1;  // opaque normals
-uniform sampler2D colortex4;  // reflection weight
-uniform sampler2D colortex5;  // translucent tint
-uniform sampler2D colortex6;  // translucent normal
-//uniform sampler2D colortex8;  // texture atlas, defined in rtx.glsl
-uniform sampler2D colortex9;  // normal atlas
-uniform sampler2D colortex10; // specular atlas
-
-
-uniform mat4 gbufferModelViewInverse;
-uniform mat4 gbufferModelView;
-uniform mat4 shadowModelView;
-
-uniform vec3 fogColor;
-
-uniform vec3 sunPosition;
-uniform vec3 upPosition;
-uniform vec3 shadowLightPosition;
-
-uniform float viewHeight;
-uniform float viewWidth;
-uniform int frameCounter;
-
 
 #define REFLECTION_BUFFER
 #include "lib/lighting.glsl"

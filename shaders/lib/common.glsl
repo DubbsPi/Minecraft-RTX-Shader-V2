@@ -2,6 +2,81 @@
 #define INCLUDE_COMMON
 
 
+uniform sampler2D colortex0;  // albedo
+uniform sampler2D colortex1;  // view space normal
+uniform sampler2D colortex2;  // lightmap
+uniform sampler2D colortex3;  // pbr data
+uniform sampler2D colortex4;  // reflection weight
+uniform sampler2D colortex5;  // translucent tint
+uniform sampler2D colortex6;  // translucent normal
+uniform sampler2D colortex7;  // reflection depth
+uniform sampler2D colortex8;  // texture atlas
+uniform sampler2D colortex9;  // normal atlas
+uniform sampler2D colortex10; // specular atlas
+
+uniform sampler2D depthtex0;
+uniform sampler2D depthtex1;
+
+uniform sampler2D shadowtex0;
+uniform sampler2D shadowtex1;
+
+uniform sampler2D shadowcolor0;
+
+uniform sampler2D skyLutSampler;
+uniform sampler2D entityAtlasSampler;
+uniform isampler2D triangleTestSampler;
+
+uniform sampler2D noisetex;
+
+
+uniform mat4 shadowProjection;
+uniform mat4 shadowModelView;
+uniform mat4 gbufferProjection;
+uniform mat4 gbufferModelView;
+
+uniform mat4 gbufferModelViewInverse;
+uniform mat4 gbufferProjectionInverse;
+
+uniform mat4 gbufferPreviousModelView;
+uniform mat4 gbufferPreviousProjection;
+
+
+uniform int frameCounter;
+uniform float frameTimeCounter; 
+
+uniform vec3 cameraPosition;
+uniform vec3 previousCameraPosition;
+
+uniform vec3 upPosition;
+uniform vec3 sunPosition;
+uniform vec3 shadowLightPosition;
+
+uniform vec3 fogColor;
+uniform float far;
+
+uniform float viewWidth;
+uniform float viewHeight;
+
+
+uniform int moonPhase;
+uniform float moonPhaseMult;
+uniform float nightFactor;
+uniform vec3 sunDirW;
+uniform vec3 moonDirW;
+
+uniform float sunMuS;
+uniform float moonMuS;
+uniform float sunLightFade;
+uniform float moonLightFade;
+uniform float moonSkyIntensity;
+uniform float moonWashFactor;
+uniform float skyY0;
+uniform vec2 moonSpin;
+
+
+#define viewSize vec2(viewWidth, viewHeight)
+
+
 const float PI = 3.14159265359;
 const float TAU = 6.28318530718;
 const float INV_PI = 0.31830988618;

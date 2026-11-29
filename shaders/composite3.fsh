@@ -1,7 +1,8 @@
 #version 430 compatibility
 
-#include "/lib/denoise.glsl"
+#include "/lib/common.glsl"
 #include "/lib/settings.glsl"
+#include "/lib/denoise.glsl"
 
 
 layout(rgba16f) uniform image2D reflAccum0;
@@ -61,12 +62,13 @@ bool validTap(in vec4 aux, in ivec2 q, in vec3 nW, in vec3 prevTrackView, in boo
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy);
     vec4 raw = texelFetch(colortex4, px, 0);
+
     float depth = getDenoiseDepth(px);
     vec4 info = texelFetch(colortex7, px, 0);
 
     float rough = getDenoiseRoughness(px);
 
-    if (depth >= 1.0 || rough < 0.01) {
+    if (depth >= 1.0) {
         outRefl = vec4(raw.rgb, 0.0);
         storeBoth(px, vec4(raw.rgb, 1), vec4(0));
         return;
@@ -75,12 +77,12 @@ void main() {
     vec3 vp = getViewPos(texcoord, depth);
     float dist = length(vp);
     vec3 nW = mat3(gbufferModelViewInverse) * getDenoiseNormal(px);
-    bool virtualTrack = info.g > 0.5;
+
+    bool virtualTrack = info.g > 0.5 && rough < 0.15;
     float virtualDist = max(info.r * VIRT_MAX, dist);
     vec3 virtualPos = normalize(vp) * virtualDist;
-    vec3 trackPos = virtualTrack
-        ? mix(virtualPos, vp, smoothstep(0.1, 0.4, rough))
-        : vp;
+
+    vec3 trackPos = virtualTrack? mix(virtualPos, vp, smoothstep(0.05, 0.15, rough)) : vp;
     vec3 trackRel = (gbufferModelViewInverse * vec4(trackPos, 1.0)).xyz;
     vec3 camDelta = cameraPosition - previousCameraPosition;
 
@@ -89,21 +91,23 @@ void main() {
 
     vec3 m1 = vec3(0), m2 = vec3(0);
     float sl = 0.0, sl2 = 0.0;
-    for (int y = -1; y <= 1; y++)
-    for (int x = -1; x <= 1; x++) {
-        ivec2 q = clamp(px + ivec2(x, y), ivec2(0), ivec2(viewSize) - 1);
-        vec3 c = texelFetch(colortex4, q, 0).rgb;
-        float l = luma(c);
-        m1 += c; m2 += c * c; sl += l; sl2 += l * l;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            ivec2 q = clamp(px + ivec2(x, y), ivec2(0), ivec2(viewSize) - 1);
+            vec3 c = texelFetch(colortex4, q, 0).rgb;
+            float l = luma(c);
+            m1 += c; m2 += c * c; sl += l; sl2 += l * l;
+        }
     }
     const float oneOverNine = 1.0 / 9.0;
-    m1 *= oneOverNine; m2 /= oneOverNine;
+    m1 *= oneOverNine; m2 *= oneOverNine;
     vec3 sigma = sqrt(max(m2 - m1 * m1, 0.0));
     float varSpatial = max(sl2 * oneOverNine - (sl * oneOverNine) * (sl * oneOverNine), 0.0);
 
     vec2 pf = prevUV * viewSize - 0.5;
     ivec2 p0 = ivec2(floor(pf));
     vec2 f = fract(pf);
+
     vec4 hist = vec4(0);
     float histM2 = 0.0, wsum = 0.0;
     for (int i = 0; i < 4; i++) {
@@ -125,11 +129,11 @@ void main() {
 
     if (wsum > 1e-3) {
         hist /= wsum; histM2 /= wsum;
-        float maxLen = mix(1.0, 128.0, smoothstep(0.0, 0.5, rough));
+        float maxLen = mix(4.0, 32.0, smoothstep(0.0, 0.3, rough));
         len = min(hist.a + 1.0, maxLen);
         float alpha = 1.0 / len;
 
-        float gamma = mix(1.0, 2.0, rough);
+        float gamma = mix(1.0, 4.0, smoothstep(0.0, 0.3, rough));
         vec3 histC = clamp(hist.rgb, m1 - gamma * sigma, m1 + gamma * sigma);
 
         result = mix(histC, raw.rgb, alpha);

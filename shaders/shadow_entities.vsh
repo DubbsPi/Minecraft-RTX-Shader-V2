@@ -1,21 +1,19 @@
 #version 430 compatibility
 
-#extension GL_KHR_shader_subgroup_basic : enable
-#extension GL_KHR_shader_subgroup_ballot : enable
-#extension GL_KHR_shader_subgroup_shuffle : enable
-
+#include "lib/common.glsl"
 #include "lib/settings.glsl"
 #include "lib/shadow_util.glsl"
 #include "lib/vertex_util.glsl"
 
-#define DONT_INLCUDE_READONLY_VERTS
+#define DONT_INCLUDE_READONLY_VERTS
 #include "lib/bvh_util.glsl"
 
 
-#if defined(GL_KHR_shader_subgroup_basic) && defined(GL_KHR_shader_subgroup_ballot) && defined(GL_KHR_shader_subgroup_shuffle) && !defined(FORCE_NO_SUBGROUPS)
-    #define USE_SUBGROUPS
+#ifdef USE_SUBGROUPS
+    #extension GL_KHR_shader_subgroup_basic : require
+    #extension GL_KHR_shader_subgroup_ballot : require
+    #extension GL_KHR_shader_subgroup_shuffle : require
 #endif
-
 
 #ifdef RTX_FEATURES
     layout(rg32ui, binding = 0) uniform writeonly restrict uimage2D vertexPositions;
@@ -29,9 +27,6 @@
 
 
 uniform sampler2D gtexture;
-
-uniform mat4 shadowProjectionInverse;
-uniform mat4 shadowModelViewInverse;
 
 
 in vec3 mc_Entity;
@@ -111,8 +106,8 @@ void main() {
         
         vec3 feetPos = vec3(0);
         if (valid) {
-            vec3 shadowViewPos = (shadowProjectionInverse * rawShadowClipPos).xyz;
-            feetPos = (shadowModelViewInverse * vec4(shadowViewPos, 1)).xyz;
+            vec3 shadowViewPos = (gl_ProjectionMatrixInverse * rawShadowClipPos).xyz;
+            feetPos = (gl_ModelViewMatrixInverse * vec4(shadowViewPos, 1)).xyz;
         }
 
         bool dynamicWrite = true;

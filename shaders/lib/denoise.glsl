@@ -1,37 +1,8 @@
 #ifndef INCLUDE_DENOISE
 #define INCLUDE_DENOISE
 
-uniform sampler2D colortex1;  // opaque normals
-uniform sampler2D colortex3;  // pbr material data
 
 #include "common.glsl"
-
-
-uniform sampler2D colortex4;  // reflection weight
-uniform sampler2D colortex5;  // translucent tint
-uniform sampler2D colortex6;  // translucent normal
-uniform sampler2D colortex7;  // reflection depth
-
-uniform sampler2D depthtex0;
-uniform sampler2D depthtex1;
-
-
-uniform mat4 gbufferProjectionInverse;
-uniform mat4 gbufferModelViewInverse;
-uniform mat4 gbufferPreviousModelView;
-uniform mat4 gbufferPreviousProjection;
-
-uniform vec3 cameraPosition;
-uniform vec3 previousCameraPosition;
-
-uniform float viewWidth;
-uniform float viewHeight;
-
-uniform int frameCounter;
-
-
-#define viewSize vec2(viewWidth, viewHeight)
-
 #include "settings.glsl"
 
 

@@ -2,17 +2,6 @@
 #define INCLUDE_SSR
 
 
-uniform sampler2D depthtex0;
-uniform sampler2D depthtex1;
-
-uniform mat4 gbufferProjection;
-uniform mat4 gbufferProjectionInverse;
-#ifndef CAMERA_POSITION_UNIFORM
-#define CAMERA_POSITION_UNIFORM
-uniform vec3 cameraPosition;
-#endif
-
-
 vec3 toView(in vec2 uv, in float depth) {
     vec4 p = gbufferProjectionInverse * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
     return p.xyz / p.w;

@@ -195,9 +195,10 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 //#define RTX_SHADOW_CULLING
 #define CULL_TAP_RADIUS 2
 
-//#define USE_SUBGROUPS // Broken
+//#define USE_SUBGROUPS // Does next to nothing
 
 #define MAX_QUADS 2359296 // [262144 589824 1048576 2359296 4194304]
+#define MAX_QUADS_DYNAMIC 99999
 #define MAX_CHUNK_DIST 8 // [2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 32]
 #define VIRT_MAX 2048.0
 
@@ -244,7 +245,7 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
     #define MAX_DIST 512.0
 #endif
 
-uniform float far;
+
 #define ACTUAL_MAX_DIST min(MAX_DIST, far)
 const float shadowDistance = MAX_DIST;
 const float shadowDistanceRenderMul = 1.0;

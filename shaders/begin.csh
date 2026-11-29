@@ -9,9 +9,6 @@ layout(local_size_x = 64) in;
 const ivec3 workGroups = ivec3(1, 1, 1);
 
 
-uniform vec3 cameraPosition;
-
-
 void main() {
     uint i = gl_LocalInvocationIndex;
 

@@ -7,22 +7,6 @@
 #include "lut_uitl.glsl"
 
 
-uniform int moonPhase;
-uniform float moonPhaseMult;
-uniform float nightFactor;
-uniform vec3 sunDirW;
-uniform vec3 moonDirW;
-
-uniform float sunMuS;
-uniform float moonMuS;
-uniform float sunLightFade;
-uniform float moonLightFade;
-uniform float moonSkyIntensity;
-uniform float moonWashFactor;
-uniform float skyY0;
-uniform vec2 moonSpin;
-
-
 vec3 moonRelativeDirection(in vec3 rayDir) {
     const vec3 e1 = vec3(1, 0, 0);
     const vec3 e2 = cross(CELESTIAL_AXIS, e1);

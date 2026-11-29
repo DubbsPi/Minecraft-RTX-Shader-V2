@@ -16,18 +16,9 @@
 #include "settings.glsl"
 
 
-uniform sampler2D colortex8;  // texture atlas
-uniform sampler2D entityAtlasSampler;
-uniform isampler2D triangleTestSampler;
-
-
 layout(rg32ui, binding = 1) uniform readonly restrict uimage2D vertexAttributes;
 layout(r32i, binding = 4) uniform iimage2D triangleTests;
 layout(std430, binding = 8) restrict readonly buffer PackedNodeParents {uint packedNodeParent[];};
-
-
-uniform float viewHeight;
-uniform float viewWidth;
 
 
 #define RT_MODE_OPAQUE 0

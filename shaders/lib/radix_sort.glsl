@@ -1,11 +1,14 @@
 #ifndef INCLUDE_RADIX_SORT
 #define INCLUDE_RADIX_SORT
 
-#extension GL_KHR_shader_subgroup_basic : enable
-#extension GL_KHR_shader_subgroup_ballot : enable
-
 #include "settings.glsl"
 #include "vertex_util.glsl"
+
+
+#ifdef USE_SUBGROUPS
+    #extension GL_KHR_shader_subgroup_basic : require
+    #extension GL_KHR_shader_subgroup_ballot : require
+#endif
 
 
 #define SORT_THREADS 256u

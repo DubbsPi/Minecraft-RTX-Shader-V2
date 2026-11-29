@@ -6,10 +6,6 @@
 
 uniform sampler2D gtexture;
 
-uniform mat4 gbufferModelView;
-uniform mat4 gbufferModelViewInverse;
-uniform float frameTimeCounter;
-
 
 in vec2 texcoord;
 in vec2 lmcoord;

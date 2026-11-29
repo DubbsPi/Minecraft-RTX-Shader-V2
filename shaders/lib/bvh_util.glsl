@@ -6,7 +6,7 @@
 #include "vertex_util.glsl"
 
 
-#ifndef DONT_INLCUDE_READONLY_VERTS
+#ifndef DONT_INCLUDE_READONLY_VERTS
     layout(rg32ui, binding = 0) uniform readonly restrict uimage2D vertexPositions;
 #endif
 
@@ -23,7 +23,6 @@ const uint LEAF_BIT = 0x80000000u;
 const uint EMPTY_REF = 0xFFFFFFFFu;
 
 
-uniform int frameCounter;
 #define currentBuildStep (frameCounter & 7)
 
 

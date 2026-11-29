@@ -5,10 +5,6 @@
 #include "common.glsl"
 
 
-uniform sampler2D noisetex;
-
-
-
 struct WaterWave {
     vec2 dir;
     float k;
