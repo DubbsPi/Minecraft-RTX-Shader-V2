@@ -40,8 +40,8 @@ bool wantWrite = valid && TriCounter.captureFlag != 0u;
     if (valid) atomicAdd(TriCounter.frameVertexCount, 1u);
     if (wantWrite) {
         uint vertexIndex;
-        if (dynamicWrite) vertexIndex = atomicAdd(TriCounter.dynamicVertexCount, 1u);
-        else vertexIndex = atomicAdd(TriCounter.vertexCount, 1u);
+        //if (dynamicWrite) vertexIndex = atomicAdd(TriCounter.dynamicVertexCount, 1u);
+        /*else*/ vertexIndex = atomicAdd(TriCounter.vertexCount, 1u);
         quadSlot = vertexIndex >> 2u;
         corner = vertexIndex & 3u;
         doWrite = true;
@@ -54,11 +54,11 @@ if (doWrite && quadSlot < uint(MAX_QUADS)) {
 
     uint opaqueBit = (!dynamicWrite && corner == 0u && isOpaque)? 1u : 0u;
     
-    if (dynamicWrite) imageStore(dynamicVertexPositions, base + offset, uvec4(packPos(feetPos, 0u), 0u, 0u));
-    else imageStore(vertexPositions, base + offset, uvec4(packPos(feetPos, opaqueBit), 0u, 0u));
+    //if (dynamicWrite) imageStore(dynamicVertexPositions, base + offset, uvec4(packPos(feetPos, 0u), 0u, 0u));
+    /*else*/ imageStore(vertexPositions, base + offset, uvec4(packPos(feetPos, opaqueBit), 0u, 0u));
     
-    if (dynamicWrite) {
+    /*if (dynamicWrite) {
         imageStore(dynamicVertexAttributes, base + offset, uvec4(packAttributes(texcoord, glcolor, lightmap), 0u, 0u));
         if (vIsWater < 0.5) Slots.entitySlots[quadSlot] = assignedSlot;
-    } else imageStore(vertexAttributes, base + offset, uvec4(packAttributes(texcoord, glcolor, lightmap), 0u, 0u));
+    } else*/ imageStore(vertexAttributes, base + offset, uvec4(packAttributes(texcoord, glcolor, lightmap), 0u, 0u));
 }

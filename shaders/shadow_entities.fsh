@@ -5,7 +5,6 @@ uniform sampler2D gtexture;
 
 in vec2 texcoord;
 in vec4 glcolor;
-flat in float vIsWater;
 
 layout(location = 0) out vec4 color;
 

@@ -34,7 +34,6 @@ in vec4 at_midBlock;
 
 out vec2 texcoord;
 out vec4 glcolor;
-flat out float vIsWater;
 
 
 #if defined RTX_FEATURES && defined TRACE_ENTITIES

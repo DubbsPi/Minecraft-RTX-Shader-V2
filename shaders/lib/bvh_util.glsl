@@ -49,7 +49,7 @@ uint morton3D(in vec3 n) {
 }
 
 
-#ifndef DONT_INLCUDE_READONLY_VERTS
+#ifndef DONT_INCLUDE_READONLY_VERTS
 void getQuadPos(in uint idx, out vec3 v[4]) {
     ivec2 base = ivec2(idx % TRIS_PER_ROW, idx / TRIS_PER_ROW) * 2;
     v[0] = unpackPos(imageLoad(vertexPositions, base).xy);

@@ -119,11 +119,14 @@ vec3 getLightingV(
     // Shadow calculation
     vec3 shadow = vec3(1);
     bool traced = false;
+
+    #ifdef RTX_FEATURES
+        vec3 worldPos = (gbufferModelViewInverse * vec4(P, 1)).xyz;
+        vec3 worldN = normalize(mat3(gbufferModelViewInverse) * N);
+    #endif
+
     #if !defined REFLECTION_BUFFER || defined RTX_REFLECTION_SHADOWS
         #if defined RTX_SHADOWS && defined RTX_FEATURES
-            vec3 worldPos = (gbufferModelViewInverse * vec4(P, 1.0)).xyz;
-            vec3 worldN = normalize(mat3(gbufferModelViewInverse) * N);
-
             bool sunOnFront = rawNdotL >= 0.0;
             vec3 sunN = sunOnFront? worldN : -worldN;
             bool wantsSSS = SSS_STRENGTH > 0.0;
@@ -161,8 +164,6 @@ vec3 getLightingV(
             shadow = getNormalShadows(P, N, rngState);
         #endif
     #endif
-
-
     Lobes lobes = evalLobes(N, V, L, mat, albedo, F0);
 
     // Direct
@@ -175,10 +176,10 @@ vec3 getLightingV(
     vec3 directSSS = albedo * (SSS_STRENGTH * INV_PI) * backFacing * lightEnergy * shadow;
 
     // Ambient lighting
-    vec3 ambientColor = mix( vec3(0.02, 0.03, 0.06), vec3(0.35, 0.45, 0.65), day);
     vec3 envBRDF = envBRDFApprox(F0, mat.roughness, NdotV);
-    vec3 ambientDiffuse = albedo * (1.0 - mat.metallic) * max(vec3(1) - envBRDF, vec3(0)) * ambientColor * skyLight;
-
+    vec3 ambientIn = mix(vec3(0.02, 0.03, 0.06), vec3(0.35, 0.45, 0.65), day) * skyLight;
+    vec3 ambientDiffuse = albedo * (1.0 - mat.metallic) * max(vec3(1) - envBRDF, vec3(0)) * ambientIn;
+    
     // Block lighting
     vec3 blockLightColor = vec3(1, 0.6, 0.3);
     vec3 indirectBlockLight = albedo * mix(1.0, 0.35, mat.metallic) * blockLightColor * blockLight * 2.0;
@@ -196,11 +197,21 @@ vec3 getLightingV(
 
     float reflectionMask = mat.roughness < SSR_MAX_ROUGHNESS? 1.0 : 0.0;
     reflectionWeight = vec4(clamp(envBRDF * (1.0 - fogAmount) * reflectionMask, 0.0, 1.0), mat.roughness);
-
+    
     #ifdef DEBUG_RT_CULL
         color = mix(color, traced? vec3(1, 0.2, 0.2) : vec3(0.2, 1, 0.2), 0.4);
     #endif
-
+    
+    #if GI_TEST != 0 && defined RTX_FEATURES && defined PHOTON_MAPPING
+        #if GI_TEST == 1
+            return vec3(1, 0, 1);
+        #elif GI_TEST == 2
+            return vec3(sunLightFade);
+        #elif GI_TEST == 3
+            return sampleIndirect(worldPos + cameraPosition, worldN) * 64.0;
+        #endif
+    #endif
+    
     return color;
 }
 

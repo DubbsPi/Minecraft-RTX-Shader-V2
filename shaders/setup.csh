@@ -1,6 +1,7 @@
 #version 430 compatibility
 
 #include "lib/settings.glsl"
+#include "lib/vertex_util.glsl"
 #include "lib/lut_uitl.glsl"
 #include "lib/sky.glsl"
 
@@ -13,6 +14,19 @@ layout(rgb10_a2, binding = 0) uniform image2D skyLut;
 
 
 void main() {
+    #ifdef RTX_FEATURES
+        if (all(equal(gl_GlobalInvocationID, uvec3(0u)))) {
+            TriCounter.quadCount = 0u;
+            TriCounter.vertexCount = 0u;
+            TriCounter.dynamicQuadCount = 0u;
+            TriCounter.dynamicVertexCount = 0u;
+            TriCounter.rebuildFlag = 1u;
+            TriCounter.captureFlag = 0u;
+            TriCounter.vertexCountPrev = 0u;
+            TriCounter.frameVertexCount = 0u;
+        }
+    #endif
+
     ivec2 texelCoord = ivec2(gl_GlobalInvocationID.xy);
     ivec2 lutSize = imageSize(skyLut);
 

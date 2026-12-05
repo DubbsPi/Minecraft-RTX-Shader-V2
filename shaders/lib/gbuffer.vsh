@@ -1,4 +1,5 @@
-uniform mat4 gbufferModelViewInverse;
+#include "random.glsl"
+#include "common.glsl"
 
 
 out vec2 texcoord;

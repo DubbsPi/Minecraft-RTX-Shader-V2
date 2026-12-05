@@ -16,13 +16,6 @@ const int colortex7Format = RG16F;    // Reflection depth
 */
 
 
-// TAA
-const int TAA_JITTER_FRAMES = 8;
-const float VARIANCE_GAMMA = 1.25;
-const float BASE_BLEND = 0.10;
-const float TAA_ADAPTIVE_BLEND = 0.28;
-
-
 // Shadows
 #define SHADOW_MAP_RESOLUTION 2048 // [512 1024 2048 4096 8192]
 const float shadowIntervalSize = 1.0;
@@ -184,9 +177,10 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 #define RTX_FEATURES
 #define RTX_REFLECTIONS
 #define RTX_SHADOWS
+#define RTX_REFRACTION
+#define PHOTON_MAPPING
 
 #define BVH_REUSE
-#define RTX_REFRACTION
 //#define SS_REFRACTION_FIRST
 //#define SSR_FIRST
 
@@ -195,11 +189,16 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 //#define RTX_SHADOW_CULLING
 #define CULL_TAP_RADIUS 2
 
+#define RT_MAX_SEGMENTS 6 // [1 2 3 4 6 8 10 12 16]
+#define RT_INTERFACE_SEGMENTS 4
+#define RT_BOUNCE_MAX_ROUGHNESS 0.3
+#define RT_GLASS_PATHS 1
+
 //#define USE_SUBGROUPS // Does next to nothing
 
 #define MAX_QUADS 2359296 // [262144 589824 1048576 2359296 4194304]
 #define MAX_QUADS_DYNAMIC 99999
-#define MAX_CHUNK_DIST 8 // [2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 32]
+#define MAX_CHUNK_DIST 8 // [2 4 6 8 10 12 14 16 18]
 #define VIRT_MAX 2048.0
 
 #define BVH_DELAY_FRAMES 96 // [0 64 96 128 256]
@@ -334,11 +333,19 @@ const float RT_TIE_EPSILON = 1e-4;
 #endif
 #ifdef RTX_REFLECTION_SHADOWS
 #endif
+#ifdef RT_MAX_SEGMENTS
+#endif
+#ifdef RT_INTERFACE_SEGMENTS
+#endif
+#ifdef RT_BOUNCE_MAX_ROUGHNESS
+#endif
+#ifdef RT_GLASS_PATHS
+#endif
 
 #if defined RTX_SHADOWS && defined RTX_SHADOW_CULLING
     const int shadowMapResolution = 2048;
 #elif defined RTX_SHADOWS
-    const int shadowMapResolution = 1;
+    const int shadowMapResolution = SHADOW_MAP_RESOLUTION;
 #else
     const int shadowMapResolution = SHADOW_MAP_RESOLUTION;
 #endif

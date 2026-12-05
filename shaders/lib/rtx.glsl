@@ -6,14 +6,19 @@
 //  I suppose I should actually start documenting my stuff a bit, huh
 //  bvhTraceOpaque(ro, rd, tMax, hit)
 //  bvhTraceTinted(ro, rd, tMax, hit, trans)
+//  bvhTraceClosest(ro, rd, tMax, hit)
 //  bvhTintedShadow(ro, rd, tMax) -> vec3
-//  fetchSurface(hit, rd) -> RTSurface
+//  fetchSurface(hit, rd, getLighting) -> RTSurface
 
 
 #define BVH_TRACE_ONLY
 #include "bvh_util.glsl"
 #include "vertex_util.glsl"
 #include "settings.glsl"
+
+#ifndef RTX_BLOCK_ATLAS_SAMPLER
+    #define RTX_BLOCK_ATLAS_SAMPLER colortex8
+#endif
 
 
 layout(rg32ui, binding = 1) uniform readonly restrict uimage2D vertexAttributes;
@@ -24,6 +29,7 @@ layout(std430, binding = 8) restrict readonly buffer PackedNodeParents {uint pac
 #define RT_MODE_OPAQUE 0
 #define RT_MODE_TINTED 1
 #define RT_MODE_SHADOW 2
+#define RT_MODE_CLOSEST 3
 
 #define RT_BOX_EPS 1e-5
 
@@ -33,12 +39,14 @@ struct RTHit {
     vec2 bary;
     uint quad;
     bool first;
+    bool translucent;
 };
 
 struct RTSurface {
     vec3 normal;
     vec2 uv;
     vec3 albedo;
+    float alpha;
     vec2 lm;
 };
 
@@ -94,7 +102,7 @@ vec4 sampleTraced(in vec2 tc, in uint triIdx, in bool isEntity) {
         ivec2 texel = clamp(ivec2(tc * texSize), ivec2(0), texSize - 1);
         return texelFetch(entityAtlasSampler, pos + texel, 0);
     }
-    return textureLod(colortex8, tc, 0.0);
+    return textureLod(RTX_BLOCK_ATLAS_SAMPLER, tc, 0.0);
 }
 
 vec3 sampleTracedTexture(in vec2 tc, in uint triIdx, in bool isEntity) {
@@ -156,7 +164,7 @@ void intersectNodeBoxes(in uint node, in vec3 ro, in vec3 invD, out uvec4 refs, 
 }
 
 
-uint classifyHit(in uint q, in bool first, in vec2 bary, in bool front, in bool wantTint, out vec3 tint) {
+uint classifyHit(in uint q, in bool first, in vec2 bary, in bool front, in bool anyFacing, in bool wantTint, out vec3 tint) {
     tint = vec3(1);
 
     vec2 uv[3]; vec4 glColor[3];
@@ -168,7 +176,7 @@ uint classifyHit(in uint q, in bool first, in vec2 bary, in bool front, in bool 
     vec4 tex = sampleTraced(tc, q, false);  // Dynamic not yet implemented
     if (tex.a < RT_ALPHA_CUTOFF) return 0u; // Gotta make sure I don't forget this later lol
     if (tex.a >= RT_OPAQUE_ALPHA) return 2u;
-    if (!front) return 0u;
+    if (!front && !anyFacing) return 0u;
     if (!wantTint) return 1u;
 
     vec3 vc = glColor[0].rgb * w0 + glColor[1].rgb * bary.x + glColor[2].rgb * bary.y;
@@ -180,7 +188,7 @@ uint classifyHit(in uint q, in bool first, in vec2 bary, in bool front, in bool 
 
 // Traversal functions
 bool bvhTraverse(in vec3 ro, in vec3 rd, in float tMax, in int mode, out RTHit hit, out vec3 trans) {
-    hit = RTHit(tMax, vec2(0), 0u, true);
+    hit = RTHit(tMax, vec2(0), 0u, true, false);
     trans = vec3(1);
     if (TriCounter.quadCount < 2u) return false;
 
@@ -252,11 +260,12 @@ bool bvhTraverse(in vec3 ro, in vec3 rd, in float tMax, in int mode, out RTHit h
                 if (found && mode != RT_MODE_SHADOW && abs(t - hit.t) <= tieEps && q <= hit.quad) continue;
 
                 vec3 tint;
-                uint kind = classifyHit(q, first, bary, front, mode != RT_MODE_OPAQUE, tint);
+                bool wantTint = (mode == RT_MODE_TINTED || mode == RT_MODE_SHADOW);
+                uint kind = classifyHit(q, first, bary, front, mode == RT_MODE_CLOSEST, wantTint, tint);
                 if (kind == 0u) continue;
 
                 if (kind == 2u) {
-                    hit = RTHit(t, bary, q, first);
+                    hit = RTHit(t, bary, q, first, false);
                     found = true;
                     if (mode == RT_MODE_SHADOW) { trans = vec3(0.0); return true; }
                     continue;
@@ -264,6 +273,12 @@ bool bvhTraverse(in vec3 ro, in vec3 rd, in float tMax, in int mode, out RTHit h
 
                 // Translucent
                 if (mode == RT_MODE_OPAQUE) continue;
+                if (mode == RT_MODE_CLOSEST) {
+                    // glass/water is a real surface here: it becomes the hit and shrinks the ray like an opaque would
+                    hit = RTHit(t, bary, q, first, true);
+                    found = true;
+                    continue;
+                }
                 if (mode == RT_MODE_SHADOW) {
                     trans *= tint;
                     if (trans.r + trans.g + trans.b < RT_TINT_MIN_ENERGY) { trans = vec3(0.0); return true; }
@@ -303,6 +318,11 @@ bool bvhTraceTinted(in vec3 ro, in vec3 rd, in float tMax, out RTHit hit, out ve
     return bvhTraverse(ro, rd, tMax, RT_MODE_TINTED, hit, trans);
 }
 
+bool bvhTraceClosest(in vec3 ro, in vec3 rd, in float tMax, out RTHit hit) {
+    vec3 trans;
+    return bvhTraverse(ro, rd, tMax, RT_MODE_CLOSEST, hit, trans);
+}
+
 vec3 bvhTintedShadow(in vec3 ro, in vec3 rd, in float tMax) {
     RTHit hit; vec3 trans;
     bvhTraverse(ro, rd, tMax, RT_MODE_SHADOW, hit, trans);
@@ -310,7 +330,7 @@ vec3 bvhTintedShadow(in vec3 ro, in vec3 rd, in float tMax) {
 }
 
 
-RTSurface fetchSurface(in RTHit h, in vec3 rd) {
+RTSurface fetchSurface(in RTHit h, in vec3 rd, in bool getLighting) {
     vec3 v[4];
     getQuadPos(h.quad, v);
 
@@ -329,13 +349,17 @@ RTSurface fetchSurface(in RTHit h, in vec3 rd) {
 
     vec4 tex = sampleTraced(s.uv, h.quad, false);
     s.albedo = pow(max(tex.rgb * vc.rgb, vec3(0)), vec3(2.2));
+    s.alpha = tex.a;
 
     vec3 n = normalize(cross(p1 - p0, p2 - p0));
     s.normal = dot(n, rd) > 0.0? -n : n;
 
-    vec2 lm[3];
-    getTriLighting(h.quad, h.first, lm);
-    s.lm = lm[0] * w0 + lm[1] * h.bary.x + lm[2] * h.bary.y;
+    s.lm = vec2(0);
+    if (getLighting) {
+        vec2 lm[3];
+        getTriLighting(h.quad, h.first, lm);
+        s.lm = lm[0] * w0 + lm[1] * h.bary.x + lm[2] * h.bary.y;
+    }
 
     return s;
 }
