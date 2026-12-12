@@ -1,61 +1,80 @@
-#version 430 compatibility
+#version 430
 
 #include "lib/settings.glsl"
-#include "lib/vertex_util.glsl"
+#ifdef RTX_FEATURES
+    #include "lib/rt_common.glsl"
+#endif
 
 
-layout(local_size_x = 128) in;
-const ivec3 workGroups = ivec3(MAX_QUADS_OVER_128, 1, 1);
+layout(local_size_x = 256) in;
+#include "lib/rt_workgroups.glsl"
 
 
-layout(std430, binding = 1) restrict readonly buffer SortKeys {uint keys[];};
-layout(std430, binding = 4) restrict writeonly buffer Children {uvec2 childOf[];};
-layout(std430, binding = 5) restrict writeonly buffer Parents {uint parentOf[];};
+#ifdef RTX_FEATURES
+    layout(std430, binding = 1) restrict readonly buffer SortKeys { uint keys[]; };
+    layout(std430, binding = 4) restrict writeonly buffer Children { uvec2 childOf[]; };
+    layout(std430, binding = 5) restrict writeonly buffer Parents { uint parentOf[]; };
+    layout(std430, binding = 9) restrict writeonly buffer Visits { uint visitCount[]; };   // radix scratch, free now
+#endif
 
-layout(rg32ui, binding = 1) uniform readonly restrict uimage2D vertexAttributes;
+
+int lo;
+int hi;
 
 
-int delta(in int i, in uint ki, in int j, in int n) {
-    if (j < 0 || j >= n) return -1;
-    uint kj = keys[j];
-    return (ki == kj)? 63 - findMSB(uint(i ^ j)) : 31 - findMSB(ki ^ kj);
+int delta(in int i, in int j) {
+    if (j < lo || j > hi) return -1;
+    uint x = keys[i] ^ keys[j];
+    return (x != 0u)? (31 - findMSB(x)) : (63 - findMSB(uint(i ^ j)));
 }
 
 
 void main() {
-    if (TriCounter.captureFlag == 0u) return;
+    #ifdef RTX_FEATURES
+        int g = int(gl_GlobalInvocationID.x);
+        if (g >= int(TriCounter.quadCount)) return;
 
-    int i = int(gl_GlobalInvocationID.x);
-    int n = int(TriCounter.quadCount);
-    if (i >= n - 1) return;
-    
-    uint ki = keys[i];
+        uint s = keys[g] >> 18u;
+        if (s >= RT_SECTION_COUNT) return;
 
-    int d = sign(delta(i, ki, i + 1, n) - delta(i, ki, i - 1, n));
-    int dmin = delta(i, ki, i - d, n);
+        uvec2 range = TriCounter.sectionRange[s];
+        lo = int(range.x);
+        hi = int(range.y) - 1;
+        int n = hi - lo + 1;
+        int self = g - lo;
+        uint base = 2u * uint(lo);
 
-    int lmax = 2;
-    while (delta(i, ki, i + lmax * d, n) > dmin) lmax *= 2;
+        if (self == 0) parentOf[base] = RT_NONE;
+        if (g == hi) return;
 
-    int l = 0;
-    for (int t = lmax / 2; t >= 1; t /= 2)
-        if (delta(i, ki, i + (l + t) * d, n) > dmin) l += t;
-    int j = i + l * d;
+        visitCount[uint(g)] = 0u;
 
-    int dnode = delta(i, ki, j, n);
-    int s = 0;
-    int t = l;
-    do {
-        t = (t + 1) >> 1;
-        if (delta(i, ki, i + (s + t) * d, n) > dnode) s += t;
-    } while (t > 1);
+        int d = (delta(g, g + 1) > delta(g, g - 1))? 1 : -1;
+        int dmin = delta(g, g - d);
 
-    int gamma = i + s * d + min(d, 0);
+        int lmax = 2;
+        while (delta(g, g + lmax * d) > dmin) lmax *= 2;
 
-    uint cl = (min(i, j) == gamma)? uint(n - 1 + gamma) : uint(gamma);
-    uint cr = (max(i, j) == gamma + 1)? uint(n - 1 + gamma + 1) : uint(gamma + 1);
+        int len = 0;
+        for (int t = lmax / 2; t > 0; t /= 2) {
+            if (delta(g, g + (len + t) * d) > dmin) len += t;
+        }
+        int j = g + len * d;
 
-    childOf[i] = uvec2(cl, cr);
-    parentOf[cl] = uint(i);
-    parentOf[cr] = uint(i);
+        int dnode = delta(g, j);
+        int split = 0;
+        int t = len;
+        do {
+            t = (t + 1) >> 1;
+            if (delta(g, g + (split + t) * d) > dnode) split += t;
+        } while (t > 1);
+        int gamma = g + split * d + min(d, 0);
+
+        uint L = (min(g, j) == gamma)?     uint(n - 1 + gamma - lo) : uint(gamma - lo);
+        uint R = (max(g, j) == gamma + 1)? uint(n + gamma - lo)     : uint(gamma + 1 - lo);
+
+        childOf[uint(g)] = uvec2(L, R);
+        parentOf[base + L] = uint(self);
+        parentOf[base + R] = uint(self);
+    #endif
 }

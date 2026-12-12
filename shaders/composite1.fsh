@@ -7,10 +7,8 @@
 #include "lib/sky.glsl"
 #include "lib/pbr.glsl"
 
-#ifdef RTX_FEATURES
-#include "lib/vertex_util.glsl"
-#include "lib/rtx.glsl"
-#endif
+
+#define RT_ATLAS_SAMPLER colortex8
 
 #define REFLECTION_BUFFER
 #include "lib/lighting.glsl"
@@ -57,9 +55,12 @@ bool traceScreenReflection(in vec3 P, in vec3 N, in vec3 R, in float jitter, in 
 
 
 #ifdef RTX_FEATURES
+    #include "lib/rt_trace.glsl"
+    #include "lib/rt_surface.glsl"
+
     bool hitIsTranslucent(in RTHit hit, in RTSurface s) { return hit.translucent; }
 
-    bool hitIsWater(in RTHit hit, in RTSurface s) { return false; }
+    bool hitIsWater(in RTHit hit, in RTSurface s) { return hit.water; }
 
 
     struct Medium {
@@ -108,8 +109,8 @@ bool traceScreenReflection(in vec3 P, in vec3 N, in vec3 R, in float jitter, in 
             vec3 trans = vec3(1);
             bool didHit = false;
             if (tExit > 0.1) {
-                if (i < RT_INTERFACE_SEGMENTS) didHit = bvhTraceClosest(roW, rdW, tExit, hit);
-                else didHit = bvhTraceTinted(roW, rdW, tExit, hit, trans);
+                if (i < RT_INTERFACE_SEGMENTS) didHit = rtTraceClosest(roW, rdW, tExit, hit);
+                else didHit = rtTraceTinted(roW, rdW, tExit, hit, trans);
             }
             thr *= trans;
 
@@ -128,7 +129,7 @@ bool traceScreenReflection(in vec3 P, in vec3 N, in vec3 R, in float jitter, in 
                 break;
             }
 
-            RTSurface s = fetchSurface(hit, rdW, true);   // assumed: normal flipped to face the incoming ray
+            RTSurface s = fetchSurface(hit, rdW, true);
             vec3 pW = roW + rdW * hit.t;
             vec3 nW = s.normal;
 

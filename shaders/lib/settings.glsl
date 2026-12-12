@@ -119,7 +119,7 @@ const float sunPathRotation = SUN_PATH_ROTATION;
 // SSR
 #define SSR_STEPS 48 // [16 32 48 64 96]
 #define SSR_REFINE_STEPS 4 // [2 3 4 5 6]
-#define SSR_MAX_DIST 64.0
+#define SSR_MAX_DIST 128.0
 #define SSR_THICKNESS 0.5 // [0.2 0.35 0.5 0.75]
 #define SSR_MAX_ROUGHNESS 0.95
 
@@ -173,14 +173,22 @@ const float WATER_FINE_ROTATION = 1.1;
 const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 
 
+// Denoiser
+#define SCENE_MAX_LEN 24.0
+#define SCENE_GAMMA 2.5
+#define SCENE_SIGMA_FLOOR 0.05
+#define SCENE_NORMAL_TOL 0.96
+#define SCENE_CLAMP_RESET 4.0
+
+
 // RTX features
 #define RTX_FEATURES
 #define RTX_REFLECTIONS
 #define RTX_SHADOWS
 #define RTX_REFRACTION
-#define PHOTON_MAPPING
 
-#define BVH_REUSE
+#define USE_SUBGROUPS
+//#define BVH_REUSE
 //#define SS_REFRACTION_FIRST
 //#define SSR_FIRST
 
@@ -189,16 +197,15 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 //#define RTX_SHADOW_CULLING
 #define CULL_TAP_RADIUS 2
 
-#define RT_MAX_SEGMENTS 6 // [1 2 3 4 6 8 10 12 16]
+#define RT_MAX_SEGMENTS 4 // [1 2 3 4 6 8 10 12 16]
+#define RT_TINT_STEPS 4 // [1 2 3 4 6 8 10 12 16]
 #define RT_INTERFACE_SEGMENTS 4
 #define RT_BOUNCE_MAX_ROUGHNESS 0.3
 #define RT_GLASS_PATHS 1
 
-//#define USE_SUBGROUPS // Does next to nothing
-
 #define MAX_QUADS 2359296 // [262144 589824 1048576 2359296 4194304]
 #define MAX_QUADS_DYNAMIC 99999
-#define MAX_CHUNK_DIST 8 // [2 4 6 8 10 12 14 16 18]
+#define RT_RADIUS 8 // [2 4 6 8 10 12 14 16 18]
 #define VIRT_MAX 2048.0
 
 #define BVH_DELAY_FRAMES 96 // [0 64 96 128 256]
@@ -210,38 +217,24 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 #define MAX_TINT_LAYERS 8
 
 
-#if MAX_CHUNK_DIST == 2
+#if RT_RADIUS == 2
     #define MAX_DIST 32.0
-#elif MAX_CHUNK_DIST == 4
+#elif RT_RADIUS == 4
     #define MAX_DIST 64.0
-#elif MAX_CHUNK_DIST == 6
+#elif RT_RADIUS == 6
     #define MAX_DIST 96.0
-#elif MAX_CHUNK_DIST == 8
+#elif RT_RADIUS == 8
     #define MAX_DIST 128.0
-#elif MAX_CHUNK_DIST == 10
+#elif RT_RADIUS == 10
     #define MAX_DIST 160.0
-#elif MAX_CHUNK_DIST == 12
+#elif RT_RADIUS == 12
     #define MAX_DIST 192.0
-#elif MAX_CHUNK_DIST == 14
+#elif RT_RADIUS == 14
     #define MAX_DIST 224.0
-#elif MAX_CHUNK_DIST == 16
+#elif RT_RADIUS == 16
     #define MAX_DIST 256.0
-#elif MAX_CHUNK_DIST == 18
+#elif RT_RADIUS == 18
     #define MAX_DIST 288.0
-#elif MAX_CHUNK_DIST == 20
-    #define MAX_DIST 320.0
-#elif MAX_CHUNK_DIST == 22
-    #define MAX_DIST 352.0
-#elif MAX_CHUNK_DIST == 24
-    #define MAX_DIST 384.0
-#elif MAX_CHUNK_DIST == 26
-    #define MAX_DIST 416.0
-#elif MAX_CHUNK_DIST == 28
-    #define MAX_DIST 448.0
-#elif MAX_CHUNK_DIST == 30
-    #define MAX_DIST 480.0
-#elif MAX_CHUNK_DIST == 32
-    #define MAX_DIST 512.0
 #endif
 
 
@@ -329,8 +322,6 @@ const float RT_TIE_EPSILON = 1e-4;
 #endif
 #ifdef RTX_SHADOW_SAMPLES
 #endif
-#ifdef USE_SUBGROUPS
-#endif
 #ifdef RTX_REFLECTION_SHADOWS
 #endif
 #ifdef RT_MAX_SEGMENTS
@@ -340,6 +331,10 @@ const float RT_TIE_EPSILON = 1e-4;
 #ifdef RT_BOUNCE_MAX_ROUGHNESS
 #endif
 #ifdef RT_GLASS_PATHS
+#endif
+#ifdef BVH_REUSE
+#endif
+#ifdef RTX_REFRACTION
 #endif
 
 #if defined RTX_SHADOWS && defined RTX_SHADOW_CULLING

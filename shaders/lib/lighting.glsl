@@ -6,7 +6,11 @@
 #include "pbr.glsl"
 #include "random.glsl"
 #include "shadow_util.glsl"
-#include "rtx.glsl"
+
+#ifdef RTX_SHADOWS
+#include "rt_trace.glsl"
+#include "rt_surface.glsl"
+#endif
 
 
 vec3 jitterRaySun(in vec3 rd, inout uint rngState) {
@@ -156,7 +160,7 @@ vec3 getLightingV(
                     #else
                         vec3 rdW = jitterRaySun(lightDirW, rngState);
                     #endif
-                    accumulatedShadow += bvhTintedShadow(roW, rdW, MAX_DIST);
+                    accumulatedShadow += rtTraceShadow(roW, rdW, MAX_DIST);
                 }
                 shadow = accumulatedShadow / float(RTX_SHADOW_SAMPLES);
             }

@@ -1,26 +1,24 @@
-#version 430 compatibility
+#version 430
 
-#include "lib/vertex_util.glsl"
+#include "lib/settings.glsl"
+#ifdef RTX_FEATURES
+    #include "lib/vertex_util.glsl"
+#endif
 
 
-// Due to the way GPU drivers work, this 16x16 with only the first thread doing something
-// runs about 0.22ms less on a 5070. Not sure why that big off a diff though
-layout(local_size_x = 64) in;
-const ivec3 workGroups = ivec3(1, 1, 1);
+layout(local_size_x = 256) in;
+const ivec3 workGroups = ivec3(59, 1, 1);
 
 
 void main() {
-    uint i = gl_LocalInvocationIndex;
-
-    if (i == 0) {
-        TriCounter.frameVertexCount = 0u;
-        TriCounter.captureFlag = (TriCounter.rebuildFlag != 0u || TriCounter.quadCount == 0u)? 1u : 0u;
-        if (TriCounter.captureFlag != 0u) {
+    #ifdef RTX_FEATURES
+        uint i = gl_GlobalInvocationID.x;
+        if (i == 0u) {
             TriCounter.quadCount = 0u;
             TriCounter.vertexCount = 0u;
-            TriCounter.dynamicQuadCount = 0u;
-            TriCounter.dynamicVertexCount = 0u;
-            TriCounter.buildCameraPosition = cameraPosition;
+            TriCounter.frameVertexCount = 0u;
+            TriCounter.captureFlag = 1u;
         }
-    }
+        if (i < RT_SECTION_COUNT) TriCounter.sectionRange[i] = uvec2(0u);
+    #endif
 }

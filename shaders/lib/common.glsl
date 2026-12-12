@@ -13,6 +13,8 @@ uniform sampler2D colortex7;  // reflection depth
 uniform sampler2D colortex8;  // texture atlas
 uniform sampler2D colortex9;  // normal atlas
 uniform sampler2D colortex10; // specular atlas
+uniform sampler2D colortex11; // scene accum
+uniform sampler2D colortex12; // scene data accum
 
 uniform sampler2D depthtex0;
 uniform sampler2D depthtex1;
@@ -25,6 +27,9 @@ uniform sampler2D shadowcolor0;
 uniform sampler2D skyLutSampler;
 uniform sampler2D entityAtlasSampler;
 uniform isampler2D triangleTestSampler;
+
+uniform sampler2D sceneAccumSampler;
+uniform sampler2D sceneAuxSampler;
 
 uniform sampler2D noisetex;
 
@@ -46,6 +51,9 @@ uniform float frameTimeCounter;
 
 uniform vec3 cameraPosition;
 uniform vec3 previousCameraPosition;
+uniform ivec3 cameraPositionInt;
+uniform vec3 cameraPositionFract;
+
 
 uniform vec3 upPosition;
 uniform vec3 sunPosition;

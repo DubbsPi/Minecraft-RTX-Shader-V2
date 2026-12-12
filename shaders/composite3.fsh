@@ -5,10 +5,8 @@
 #include "/lib/denoise.glsl"
 
 
-layout(rgba16f) uniform image2D reflAccum0;
-layout(rgba16f) uniform image2D reflAccum1;
-layout(rgba16f) uniform image2D reflAux0;
-layout(rgba16f) uniform image2D reflAux1;
+layout(rgba16f) uniform image2D reflAccum;
+layout(rgba16f) uniform image2D reflAux;
 
 
 in vec2 texcoord;
@@ -17,23 +15,11 @@ in vec2 texcoord;
 layout(location = 0) out vec4 outRefl;
 
 
-bool odd() {
-    return (frameCounter & 1) == 1;
+void storeBoth(in ivec2 p, in vec4 acc, in vec4 aux) {
+    imageStore(reflAccum, p, acc);
+    imageStore(reflAux, p, aux);
 }
 
-vec4 loadAccum(in ivec2 p) {
-    return odd()? imageLoad(reflAccum1, p) : imageLoad(reflAccum0, p);
-}
-
-vec4 loadAux(in ivec2 p) {
-    return odd()? imageLoad(reflAux1, p)   : imageLoad(reflAux0, p);
-}
-
-
-void storeBoth(in ivec2 p, vec4 acc, vec4 aux) {
-    if (odd()) { imageStore(reflAccum0, p, acc); imageStore(reflAux0, p, aux); }
-    else { imageStore(reflAccum1, p, acc); imageStore(reflAux1, p, aux); }
-}
 
 vec2 projectPrev(in vec3 pv) {
     vec4 c = gbufferPreviousProjection * vec4(pv, 1.0);
@@ -114,10 +100,10 @@ void main() {
         ivec2 q = p0 + ivec2(i & 1, i >> 1);
         if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, ivec2(viewSize)))) continue;
         float bw = ((i & 1) == 1? f.x : 1.0 - f.x) * ((i >> 1) == 1? f.y : 1.0 - f.y);
-        vec4 aux = loadAux(q);
+        vec4 aux = imageLoad(reflAux, q);
 
         if (!validTap(aux, q, nW, prevTrackView, virtualTrack)) continue;
-        hist += loadAccum(q) * bw;
+        hist += imageLoad(reflAccum, q) * bw;
         histM2 += aux.a * bw;
         wsum += bw;
     }

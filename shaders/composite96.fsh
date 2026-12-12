@@ -5,17 +5,9 @@
 #include "/lib/denoise.glsl"
 
 
-#define SCENE_MAX_LEN 12.0
-#define SCENE_GAMMA 2.5
-#define SCENE_SIGMA_FLOOR 0.05
-#define SCENE_NORMAL_TOL 0.92
-#define SCENE_CLAMP_RESET 4.0
+layout(rgba16f) uniform image2D sceneAccum;
+layout(rgba16f) uniform image2D sceneAux;
 
-
-layout(rgba16f) uniform image2D sceneAccum0;
-layout(rgba16f) uniform image2D sceneAccum1;    
-layout(rgba16f) uniform image2D sceneAux0;
-layout(rgba16f) uniform image2D sceneAux1;
 
 in vec2 texcoord;
 
@@ -23,23 +15,18 @@ in vec2 texcoord;
 layout(location = 0) out vec4 outSignal;
 
 
-bool odd() {
-    return (frameCounter & 1) == 1;
+void storeBoth(in ivec2 p, in vec4 acc, in vec4 aux) {
+    imageStore(sceneAccum, p, acc);
+    imageStore(sceneAux, p, aux);
 }
 
-vec4 loadAccum(in ivec2 p) {
-    return odd()? imageLoad(sceneAccum1, p) : imageLoad(sceneAccum0, p);
-}
 
-vec4 loadAux(in ivec2 p) {
-    return odd()? imageLoad(sceneAux1, p) : imageLoad(sceneAux0, p);
+vec3 prevRayDir(in vec2 uv) {
+    vec2 ndc = uv * 2.0 - 1.0;
+    mat4 P = gbufferPreviousProjection;
+    vec2 xy = (ndc + P[2].xy) / vec2(P[0][0], P[1][1]);
+    return normalize(vec3(xy, -1));
 }
-
-void storeBoth(in ivec2 p, vec4 acc, vec4 aux) {
-    if (odd()) { imageStore(sceneAccum0, p, acc); imageStore(sceneAux0, p, aux); }
-    else { imageStore(sceneAccum1, p, acc); imageStore(sceneAux1, p, aux); }
-}
-
 
 vec2 projectPrev(in vec3 pv) {
     vec4 c = gbufferPreviousProjection * vec4(pv, 1.0);
@@ -50,13 +37,13 @@ bool validTap(in vec4 aux, in ivec2 q, in vec3 nW, in vec3 prevView) {
     if (dot(octDecode(aux.gb), nW) < SCENE_NORMAL_TOL) return false;
 
     vec3 nPV = mat3(gbufferPreviousModelView) * nW;
-    vec3 rd = normalize(getViewPos((vec2(q) + 0.5) / viewSize, 0.5));
+    vec3 rd = prevRayDir((vec2(q) + 0.5) / viewSize);
 
     float denom = dot(nPV, rd);
     if (abs(denom) < 1e-3) return false;
 
     float t = dot(nPV, prevView) / denom;
-    return t > 0.0 && abs(aux.r - t) < 0.03 * t + 0.05;
+    return t > 0.0 && abs(aux.r - t) < 0.01 * t + 0.02;
 }
 
 
@@ -79,7 +66,7 @@ void main() {
     vec3 camDelta = cameraPosition - previousCameraPosition;
     vec3 prevView = (gbufferPreviousModelView * vec4(rel + camDelta, 1.0)).xyz;
     vec2 prevUV = projectPrev(prevView);
-
+    
     vec3 m1 = vec3(0), m2 = vec3(0);
     float sl = 0.0, sl2 = 0.0;
     for (int y = -1; y <= 1; y++) {
@@ -99,16 +86,16 @@ void main() {
     vec2 pf = prevUV * viewSize - 0.5;
     ivec2 p0 = ivec2(floor(pf));
     vec2 f = fract(pf);
-    vec4 hist = vec4(0.0);
+    vec4 hist = vec4(0);
     float histM2 = 0.0, wsum = 0.0;
     for (int i = 0; i < 4; i++) {
         ivec2 q = p0 + ivec2(i & 1, i >> 1);
         if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, ivec2(viewSize)))) continue;
         float bw = ((i & 1) == 1? f.x : 1.0 - f.x) * ((i >> 1) == 1? f.y : 1.0 - f.y);
-        vec4 aux = loadAux(q);
+        vec4 aux = imageLoad(sceneAux, q);
 
         if (!validTap(aux, q, nW, prevView)) continue;
-        hist += loadAccum(q) * bw;
+        hist += imageLoad(sceneAccum, q) * bw;
         histM2 += aux.a * bw;
         wsum += bw;
     }
@@ -120,7 +107,7 @@ void main() {
 
     if (wsum > 1e-3) {
         hist /= wsum; histM2 /= wsum;
-
+        
         float maxLen = SCENE_MAX_LEN * mix(0.25, 1.0, wsum);
         len = min(hist.a + 1.0, maxLen);
 

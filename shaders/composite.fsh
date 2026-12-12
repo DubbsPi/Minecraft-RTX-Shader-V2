@@ -1,5 +1,8 @@
 #version 430 compatibility
 
+
+#define RT_ATLAS_SAMPLER colortex8
+
 #include "lib/common.glsl"
 #include "lib/settings.glsl"
 #include "lib/random.glsl"
