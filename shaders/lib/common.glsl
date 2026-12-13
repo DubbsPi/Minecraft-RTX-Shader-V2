@@ -25,6 +25,7 @@ uniform sampler2D shadowtex1;
 uniform sampler2D shadowcolor0;
 
 uniform sampler2D skyLutSampler;
+
 uniform sampler2D entityAtlasSampler;
 uniform isampler2D triangleTestSampler;
 
@@ -54,6 +55,12 @@ uniform vec3 previousCameraPosition;
 uniform ivec3 cameraPositionInt;
 uniform vec3 cameraPositionFract;
 
+uniform bool firstPersonCamera;
+uniform bool isRightHanded;
+uniform int heldBlockLightValue;
+uniform int heldBlockLightValue2;
+uniform vec3 eyePosition;
+uniform vec3 playerBodyVector;
 
 uniform vec3 upPosition;
 uniform vec3 sunPosition;

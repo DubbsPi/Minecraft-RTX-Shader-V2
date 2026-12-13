@@ -5,20 +5,12 @@
 #include "/lib/denoise.glsl"
 
 
-layout(rgba16f) uniform image2D sceneAccum;
-layout(rgba16f) uniform image2D sceneAux;
-
-
 in vec2 texcoord;
 
-/* RENDERTARGETS: 0 */
-layout(location = 0) out vec4 outSignal;
-
-
-void storeBoth(in ivec2 p, in vec4 acc, in vec4 aux) {
-    imageStore(sceneAccum, p, acc);
-    imageStore(sceneAux, p, aux);
-}
+/* RENDERTARGETS: 0,11,12 */
+layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec4 outAccum;
+layout(location = 2) out vec4 outData;
 
 
 vec3 prevRayDir(in vec2 uv) {
@@ -53,8 +45,9 @@ void main() {
     float depth = getDenoiseDepth(px);
 
     if (depth >= 1.0 || depth < 0.56) {
-        outSignal = vec4(raw.rgb, 0);
-        storeBoth(px, vec4(raw.rgb, 1.0), vec4(0));
+        outColor = vec4(raw.rgb, 0);
+        outAccum = vec4(raw.rgb, 1);
+        outData = vec4(0);
         return;
     }
 
@@ -92,10 +85,10 @@ void main() {
         ivec2 q = p0 + ivec2(i & 1, i >> 1);
         if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, ivec2(viewSize)))) continue;
         float bw = ((i & 1) == 1? f.x : 1.0 - f.x) * ((i >> 1) == 1? f.y : 1.0 - f.y);
-        vec4 aux = imageLoad(sceneAux, q);
+        vec4 aux = texelFetch(colortex12, q, 0);
 
         if (!validTap(aux, q, nW, prevView)) continue;
-        hist += imageLoad(sceneAccum, q) * bw;
+        hist += texelFetch(colortex11, q, 0) * bw;
         histM2 += aux.a * bw;
         wsum += bw;
     }
@@ -126,6 +119,7 @@ void main() {
     float varTemporal = max(m2New - mean * mean, 0.0);
     float variance = mix(varSpatial, varTemporal, clamp((len - 1.0) * 0.333333, 0.0, 1.0));
 
-    storeBoth(px, vec4(result, len), vec4(dist, octEncode(nW), m2New));
-    outSignal = vec4(result, variance);
+    outAccum = vec4(result, len);
+    outData = vec4(dist, octEncode(nW), m2New);
+    outColor = vec4(result, variance);
 }

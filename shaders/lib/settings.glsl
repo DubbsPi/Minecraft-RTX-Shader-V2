@@ -13,7 +13,15 @@ const int colortex4Format = RGBA16F;  // Reflections
 const int colortex5Format = RGBA16F;  // Translucent tint
 const int colortex6Format = RGBA16F;  // Translucent normals
 const int colortex7Format = RG16F;    // Reflection depth
+const int colortex11Format = RGBA16F; // Scene accum
+const int colortex12Format = RGBA16F; // Scene data accum
 */
+
+
+const bool colortex11Clear = false;
+const bool colortex12Clear = false;
+
+const bool oldHandLight = false;
 
 
 // Shadows
@@ -75,7 +83,7 @@ const float REAL_STAR_RADIUS = 0.075;
 
 #define GALAXY_WIDTH 0.2 // [0.1 0.15 0.2 0.25 0.3]
 #define GALAXY_BRIGHTNESS 0.05 // [0.01 0.025 0.05 0.075 0.1 0.15]
-#define NEBULA_BRIGHTNESS 0.25 // [0.025 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5]
+#define NEBULA_BRIGHTNESS 0.15 // [0.025 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5]
 #define NEBULA_BAND_BIAS 0.15 // [0.05 0.1 0.15 0.2 0.25 0.3]
 #define STAR_DENSITY_MIN_MULT 0.2
 #define STAR_DENSITY_MAX_MULT 2.5
@@ -119,7 +127,7 @@ const float sunPathRotation = SUN_PATH_ROTATION;
 // SSR
 #define SSR_STEPS 48 // [16 32 48 64 96]
 #define SSR_REFINE_STEPS 4 // [2 3 4 5 6]
-#define SSR_MAX_DIST 128.0
+#define SSR_MAX_DIST 256.0
 #define SSR_THICKNESS 0.5 // [0.2 0.35 0.5 0.75]
 #define SSR_MAX_ROUGHNESS 0.95
 
@@ -131,7 +139,7 @@ const float sunPathRotation = SUN_PATH_ROTATION;
 #define WATER_DENSITY 0.15
 #define WATER_ROUGHNESS 0.03
 #define WATER_IOR 1.33
-#define WATER_REFLECTION_STRENGTH 2.0 // [1.0 1.5 2.0 2.5 3.0 4.0]
+#define WATER_REFLECTION_STRENGTH 1.0 // [0.5 1.0 1.5 2.0 2.5]
 
 #define WATER_DEBUG 0 // [0 1 2 3 4 5 6]
 
@@ -174,7 +182,7 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 
 
 // Denoiser
-#define SCENE_MAX_LEN 24.0
+#define SCENE_MAX_LEN 12.0
 #define SCENE_GAMMA 2.5
 #define SCENE_SIGMA_FLOOR 0.05
 #define SCENE_NORMAL_TOL 0.96
@@ -202,10 +210,11 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 #define RT_INTERFACE_SEGMENTS 4
 #define RT_BOUNCE_MAX_ROUGHNESS 0.3
 #define RT_GLASS_PATHS 1
+#define RT_MIN_THROUGHPUT 0.005
 
 #define MAX_QUADS 2359296 // [262144 589824 1048576 2359296 4194304]
 #define MAX_QUADS_DYNAMIC 99999
-#define RT_RADIUS 8 // [2 4 6 8 10 12 14 16 18]
+#define RT_RADIUS 8 // [2 4 6 8 10 12]
 #define VIRT_MAX 2048.0
 
 #define BVH_DELAY_FRAMES 96 // [0 64 96 128 256]

@@ -131,6 +131,18 @@ void starFrame(in vec3 n, in float angle, out vec3 a, out vec3 b) {
     b = s * c - t * sn;
 }
 
+float starTwinkle(in vec3 direction) {
+    vec3 cell = floor(normalize(direction) * 768.0);
+
+    float speed = mix(0.3, 1.4, hash31(cell + vec3(13.1)));
+    float phase = hash31(cell + vec3(27.7)) * 6.2831853;
+    float strength = mix(0.65, 0.9, hash31(cell + vec3(51.9)));
+
+    float wave = 0.7 * sin(frameTimeCounter * speed + phase) + 0.3 * sin(frameTimeCounter * speed * 1.73 + phase * 2.17);
+
+    return clamp(0.9 + strength * wave, 0.0, 1.0);
+}
+
 
 vec3 minecraftStars(in vec3 starDir, in bool runAnyways) {
     if (nightFactor <= 0.0 && !runAnyways) return vec3(0);
@@ -170,6 +182,7 @@ vec3 minecraftStars(in vec3 starDir, in bool runAnyways) {
         float star = 1.0 - smoothstep(MC_STAR_STAR_RADIUS * 0.75, MC_STAR_STAR_RADIUS, dist);
 
         float brightness = 0.15 + 0.85 * pow(brightnessRandom, 2.5);
+        brightness *= starTwinkle(starPos);
         starBrightness = max(starBrightness, star * brightness);
     }
 
@@ -260,7 +273,8 @@ vec3 realisticStars(in vec3 starDir, in bool runAnyways) {
         if (keepRandom > keep) continue;
 
         float brightness = 0.15 + 0.85 * pow(brightnessRandom, 2.5);
-        vec3 starColor = mix(vec3(0.70, 0.82, 1.00), vec3(1.00, 0.88, 0.70), colorRandom);
+        brightness *= starTwinkle(starPos);
+        vec3 starColor = mix(vec3(0.7, 0.82, 1), vec3(1, 0.88, 0.7), colorRandom);
 
         float core = 1.0 - smoothstep(REAL_STAR_RADIUS * 0.55, REAL_STAR_RADIUS, dist);
         float halo = exp(-dist * dist / max(haloRadius * haloRadius, 1e-6));
@@ -431,33 +445,33 @@ vec3 getSkyAtmosphere(in vec3 dir, in vec3 vanillaSky, in bool useVanillaSky, ou
 
 vec3 getSkyLut(in vec3 dir) {
     vec3 space = vec3(0);
-    #ifdef VANILLA_STARS
-        space += minecraftStars(dir, true);
-    #else
-        space += realisticStars(dir, true);
-    #endif
     #ifdef NEBULA
         space += nebula(dir, true) * NEBULA_BRIGHTNESS;
     #endif
     #ifdef GALATIC_HAZE
         space += galacticHaze(dir, true);
     #endif
-
     return space;
 }
 
 
 vec3 sampleSky(in vec3 rayDir, in vec3 spaceDir, in vec3 vanillaSky, in bool useVanillaSky) {
-    vec3 trans;
-    float cover;
+    vec3 trans; float cover;
     vec3 sky = getSkyAtmosphere(rayDir, vanillaSky, useVanillaSky, trans, cover);
 
     if (nightFactor <= 0.0) return sky;
 
-    vec3 space = sampleSkyLut(spaceDir);
+    vec3 space = sampleSkyLut(spaceDir, skyLutSampler);
+
+    #ifdef VANILLA_STARS
+        vec3 stars = minecraftStars(spaceDir, false);
+    #else
+        vec3 stars = realisticStars(spaceDir, false);
+    #endif;
+
     vec3 spaceTrans = pow(trans, vec3(SPACE_EXTINCTION));
     float horizonMask = smoothstep(-0.3, 0.06, rayDir.y);
-    return sky + space * nightFactor * moonWashFactor * (1.0 - cover) * spaceTrans * horizonMask;
+    return sky + (space + stars) * nightFactor * moonWashFactor * (1.0 - cover) * spaceTrans * horizonMask;
 }
 
 

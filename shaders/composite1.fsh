@@ -73,6 +73,29 @@ bool traceScreenReflection(in vec3 P, in vec3 N, in vec3 R, in float jitter, in 
     Medium airMedium() { return Medium(false, vec3(0), vec3(0), 1.0); }
 
 
+    vec3 shadeFromScreen(in vec3 hitPosWorld) {
+        vec3 hitView = (gbufferModelView * vec4(hitPosWorld, 1.0)).xyz;
+        vec4 clip = gbufferProjection * vec4(hitView, 1.0);
+        if (clip.w <= 0.0) return vec3(-1);
+        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+
+        if (any(lessThan(uv, vec2(0))) || any(greaterThanEqual(uv, vec2(1)))) return vec3(-1);
+
+        ivec2 pixel = ivec2(uv * viewSize);
+        float depth = texelFetch(depthtex0, pixel, 0).r;
+        if (depth >= 1.0) return vec3(-1);
+
+        const vec2 invViewSize = 1.0 / viewSize;
+        vec2 pixelUV = (vec2(pixel) + 0.5) * invViewSize;
+        vec3 visibleView = toView(pixelUV, depth);
+
+        float depthError = abs(visibleView.z - hitView.z);
+        float tolerance = max(0.03, abs(hitView.z) * 0.002);
+        if (depthError > tolerance) return vec3(-1);
+
+        return texelFetch(colortex0, pixel, 0).rgb;
+    }
+
     vec3 shadeRTSurface(in RTSurface s, in vec3 hitPosWorld, in vec3 rdW, inout uint rngState, out vec4 reflW) {
         reflW = vec4(0);
         #ifdef RTX_LIGHTING_DEBUG
@@ -97,12 +120,16 @@ bool traceScreenReflection(in vec3 P, in vec3 N, in vec3 R, in float jitter, in 
     }
 
 
-    vec3 tracePath(in vec3 roW, in vec3 rdW, in vec3 scene, in Medium med, in float day, inout uint rngState, out float firstT) {
+    vec3 tracePath(in vec3 roW, in vec3 rdW, in vec3 scene, in Medium med, in float day, inout uint rngState, out float firstT, out bool escapedRange) {
         vec3 radiance = vec3(0);
         vec3 thr = vec3(1);
         firstT = 0.0;
+        escapedRange = false;
 
         for (int i = 0; i < RT_MAX_SEGMENTS; i++) {
+            float maxThr = max(thr.r, max(thr.g, thr.b));
+            if (i > 0 && maxThr < RT_MIN_THROUGHPUT) break;
+
             float tExit = rayExitDist(roW, rdW, ACTUAL_MAX_DIST);
 
             RTHit hit;
@@ -113,6 +140,11 @@ bool traceScreenReflection(in vec3 P, in vec3 N, in vec3 R, in float jitter, in 
                 else didHit = rtTraceTinted(roW, rdW, tExit, hit, trans);
             }
             thr *= trans;
+
+            if (!didHit && i == 0) {
+                escapedRange = true;
+                break;
+            }
 
             float segT = didHit? hit.t : max(tExit, 0.0);
             if (i == 0) firstT = segT;
@@ -128,9 +160,15 @@ bool traceScreenReflection(in vec3 P, in vec3 N, in vec3 R, in float jitter, in 
                 radiance += thr * skyFromWorld(rdW, scene);
                 break;
             }
-
-            RTSurface s = fetchSurface(hit, rdW, true);
+            
             vec3 pW = roW + rdW * hit.t;
+
+            if (!hit.translucent) {
+                vec3 screenColor = shadeFromScreen(pW);
+                if (screenColor.r > -0.5) {radiance += thr * screenColor; break;}
+            }
+            
+            RTSurface s = fetchSurface(hit, rdW, true);
             vec3 nW = s.normal;
 
             // Water/glass
@@ -202,10 +240,11 @@ bool traceScreenReflection(in vec3 P, in vec3 N, in vec3 R, in float jitter, in 
         vec3 roW = (gbufferModelViewInverse * vec4(P + N * originOffset, 1)).xyz;
         vec3 rdW = normalize(mat3(gbufferModelViewInverse) * dirView);
         if (any(greaterThanEqual(abs(roW), vec3(ACTUAL_MAX_DIST)))) return false;
-        if (rayExitDist(roW, rdW, ACTUAL_MAX_DIST) <= 0.1) return false;
 
-        col = tracePath(roW, rdW, scene, med, day, rngState, dist);
-        return true;
+        bool escapedRange = false;
+        col = tracePath(roW, rdW, scene, med, day, rngState, dist, escapedRange);
+
+        return !escapedRange;
     }
 #endif
 
@@ -293,7 +332,7 @@ void main() {
         if (doTrace && R.z < 0.0) traceScreenReflection(P, Nf, R, rand(rngState), edgeWidth, ssCol, ssFade);
     #endif
 
-    #ifdef RTX_REFLECTIONS
+    #if defined RTX_FEATURES && defined RTX_REFLECTIONS
         if (doTrace && ssFade < 1.0) {
             Medium reflMed = waterViewedFromBelow? waterMed : airMed;
             rtUsed = traceRTPath(P, Nf, R, 0.03, scene, reflMed, day, rngState, rtCol, rtDist);
@@ -301,7 +340,7 @@ void main() {
     #endif
 
     #ifndef SSR_FIRST
-        if (doTrace && !rtUsed) traceScreenReflection(P, Nf, R, rand(rngState), edgeWidth, ssCol, ssFade);
+        if (doTrace && !rtUsed && R.z < 0.0) traceScreenReflection(P, Nf, R, rand(rngState), edgeWidth, ssCol, ssFade);
     #endif
 
     vec3 baseCol = vec3(0);

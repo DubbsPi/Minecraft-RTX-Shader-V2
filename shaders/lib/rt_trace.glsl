@@ -6,6 +6,7 @@
 
 #define RT_MAX_CELLS 128
 #define RT_EPS 1e-4
+#define RT_BVH_STACK_SIZE 16
 
 
 struct RTHit {
@@ -138,33 +139,21 @@ bool rtTraceSection(in uint root, in vec3 o, in vec3 d, in vec3 inv, in bool any
     return found;
 }
 
-bool rtBoxHit(in uvec2 w, in vec3 o, in vec3 inv, in float tHit) {
-    vec3 bmin, bmax;
-    rtDecodeBox(w, bmin, bmax);
-    vec3 t0 = (bmin - o) * inv;
-    vec3 t1 = (bmax - o) * inv;
-    vec3 tlo = min(t0, t1);
-    vec3 thi = max(t0, t1);
-    float tn = max(max(tlo.x, tlo.y), max(tlo.z, 0.0));
-    float tf = min(min(thi.x, thi.y), min(thi.z, tHit));
-    return tn <= tf;
-}
  
- 
-bool rtTraceCore(in vec3 origin, in vec3 dir, in float tMax, in bool anyHit, out RTHit hit) {
+bool rtTraceCore(vec3 origin, vec3 dir, float tMax, bool anyHit, out RTHit hit) {
     hit.t = tMax;
     hit.translucent = false;
     hit.water = false;
     hit.quad = 0xFFFFFFFFu;
     hit.tri = 0u;
-    hit.bary = vec2(0.0);
-    hit.normal = vec3(0.0);
+    hit.bary = vec2(0);
+    hit.normal = vec3(0);
  
     vec3 P = origin + cameraPositionFract + vec3(cameraPositionInt & 15);
     ivec3 camSec = cameraPositionInt >> 4;
  
-    ivec3 cell = ivec3(floor(P * (1.0 / 16.0)));
-    vec3 sd = vec3(greaterThanEqual(dir, vec3(0.0))) * 2.0 - 1.0;
+    ivec3 cell = ivec3(floor(P * 0.0625));
+    vec3 sd = vec3(greaterThanEqual(dir, vec3(0))) * 2.0 - 1.0;
     vec3 inv = sd / max(abs(dir), vec3(1e-7));
     ivec3 stp = ivec3(sd);
     vec3 tDelta = abs(inv) * 16.0;
@@ -181,27 +170,35 @@ bool rtTraceCore(in vec3 origin, in vec3 dir, in float tMax, in bool anyHit, out
         float tExit = min(min(tNext.x, tNext.y), tNext.z);
  
         if (ly >= 0 && ly < RT_SECTIONS_Y) {
-            uvec2 r = TriCounter.sectionRange[rtSectionSlot(sc)];
-            if (r.y > r.x) {
-                vec3 o = P - vec3(cell) * 16.0;
-                bool sectionHit = rtTraceSection(2u * r.x, o, dir, inv, anyHit, hit);
-
-                if (sectionHit) {
-                    found = true;
-                    if (anyHit) return true;
+            uint slot = rtSectionSlot(sc);
+            uint occupied = (TriCounter.sectionOccupied[slot >> 5u] >> (slot & 31u)) & 1u;
+            if (occupied != 0u) {
+                uvec2 r = TriCounter.sectionRange[slot];
+                if (r.y > r.x) {
+                    vec3 o = P - vec3(cell) * 16.0;
+                    bool sectionHit = rtTraceSection(2u * r.x, o, dir, inv, anyHit, hit);
+                    if (sectionHit) {
+                        found = true;
+                        if (anyHit) return true;
+                    }
                 }
             }
         }
  
         if (tExit >= hit.t) break;
  
-        if (tNext.x <= tNext.y && tNext.x <= tNext.z) {
+        float tMin = min(tNext.x, min(tNext.y, tNext.z));
+        bvec3 advance = lessThanEqual(abs(tNext - vec3(tMin)), vec3(1e-6));
+
+        if (advance.x) {
             cell.x += stp.x;
             tNext.x += tDelta.x;
-        } else if (tNext.y <= tNext.z) {
+        }
+        if (advance.y) {
             cell.y += stp.y;
             tNext.y += tDelta.y;
-        } else {
+        }
+        if (advance.z) {
             cell.z += stp.z;
             tNext.z += tDelta.z;
         }

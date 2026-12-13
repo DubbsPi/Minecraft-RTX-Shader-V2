@@ -125,7 +125,7 @@ vec3 getLightingV(
     bool traced = false;
 
     #ifdef RTX_FEATURES
-        vec3 worldPos = (gbufferModelViewInverse * vec4(P, 1)).xyz;
+        vec3 feetPos = (gbufferModelViewInverse * vec4(P, 1)).xyz;
         vec3 worldN = normalize(mat3(gbufferModelViewInverse) * N);
     #endif
 
@@ -136,7 +136,7 @@ vec3 getLightingV(
             bool wantsSSS = SSS_STRENGTH > 0.0;
 
             #ifdef PIXELATED_SHADOWS
-                worldPos = snapToShadowGrid(worldPos, sunN);
+                feetPos = snapToShadowGrid(feetPos, sunN);
             #endif
 
             bool needsTrace = true;
@@ -144,16 +144,16 @@ vec3 getLightingV(
             else if (abs(rawNdotL) <= 0.0) {shadow = vec3(1); needsTrace = false;}
             else if (skyLight < 0.003) {shadow = vec3(1); needsTrace = false;}
             #ifdef RTX_SHADOW_CULLING
-                else if (shadowMapSaysClear(worldPos, sunN, rawNdotL)) {shadow = vec3(1); needsTrace = false;}
+                else if (shadowMapSaysClear(feetPos, sunN, rawNdotL)) {shadow = vec3(1); needsTrace = false;}
             #endif
 
             if (needsTrace) {
                 vec3 accumulatedShadow = vec3(0);
                 for (int i = 0; i < RTX_SHADOW_SAMPLES; ++i) {
                     traced = true;
-                    vec3 roW = worldPos + sunN * 0.01;
+                    vec3 roW = feetPos + sunN * 0.01;
                     #ifdef PIXELATED_SHADOWS
-                        uvec3 cell = uvec3(ivec3(floor(worldPos * float(SHADOW_PIXELS_PER_BLOCK))) + 100000);
+                        uvec3 cell = uvec3(ivec3(floor(feetPos * float(SHADOW_PIXELS_PER_BLOCK))) + 100000);
                         uint cellSeed = cell.x * 1973u ^ cell.y * 9277u ^ cell.z * 26699u;
                         cellSeed ^= uint(frameCounter) * 747796405u;
                         vec3 rdW = jitterRaySun(lightDirW, cellSeed);
@@ -187,6 +187,43 @@ vec3 getLightingV(
     // Block lighting
     vec3 blockLightColor = vec3(1, 0.6, 0.3);
     vec3 indirectBlockLight = albedo * mix(1.0, 0.35, mat.metallic) * blockLightColor * blockLight * 2.0;
+    
+    #ifdef RTX_FEATURES
+        const float emissiveSize = 0.125;
+
+        float dist = length(feetPos);
+        for (int i = 0; i < 2; ++i) {
+            bool handOne = i == 0;
+            float R = float(handOne? heldBlockLightValue : heldBlockLightValue2);
+
+            if (dist < R) {
+                vec3 playerOrigin = firstPersonCamera? vec3(0) : eyePosition - cameraPosition;
+                vec3 right = abs(playerBodyVector.y) > 0.999? vec3(0, 1, 0) : normalize(cross(playerBodyVector, vec3(0, 1, 0)));
+                vec3 hand = playerOrigin + vec3(0, -0.25, 0) + right * ((isRightHanded != handOne)? 0.2 : -0.2);
+                
+                vec3 lightPos = hand;
+                vec3 samplerPos = lightPos + (rand3(rngState) - 0.5) * emissiveSize;
+
+                vec3 toLightVec = samplerPos - feetPos;
+                float d = length(toLightVec);
+                vec3 toLight = toLightVec / d;
+                float lightNdotL = dot(toLight, worldN);
+
+                if (lightNdotL > 0.0) {
+                    vec3 origin = feetPos + worldN * 0.01;
+
+                    vec3 lightColor = vec3(1, 0.8, 0.7);
+                    vec3 shadow = rtTraceShadow(origin, toLight, d - emissiveSize * 0.5);
+
+                    const float oneOver15 = 1.0 / 15.0;
+                    float atten = clamp((R - d) * oneOver15, 0.0, 1.0);
+                    atten = atten * atten * atten * 2.0;
+
+                    indirectBlockLight += albedo * lightColor * shadow * atten;
+                }
+            }
+        }
+    #endif
 
 
     // Combine lighting

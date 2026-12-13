@@ -18,8 +18,8 @@ vec2 dirToEquirect(in vec3 direction) {
     return vec2(longitude / (2.0 * PI) + 0.5, latitude / PI + 0.5);
 }
 
-vec3 sampleSkyLut(in vec3 direction) {
-    ivec2 size = textureSize(skyLutSampler, 0);
+vec3 sampleSkyLut(in vec3 direction, in sampler2D skySampler) {
+    const ivec2 size = ivec2(2048);
     vec2 pixel = dirToEquirect(direction) * vec2(size) - 0.5;
     ivec2 base = ivec2(floor(pixel));
     vec2 blend = fract(pixel);
@@ -30,13 +30,13 @@ vec3 sampleSkyLut(in vec3 direction) {
     int y1 = clamp(base.y + 1, 0, size.y - 1);
 
     vec3 lower = mix(
-        texelFetch(skyLutSampler, ivec2(x0, y0), 0).rgb,
-        texelFetch(skyLutSampler, ivec2(x1, y0), 0).rgb,
+        texelFetch(skySampler, ivec2(x0, y0), 0).rgb,
+        texelFetch(skySampler, ivec2(x1, y0), 0).rgb,
         blend.x
     );
     vec3 upper = mix(
-        texelFetch(skyLutSampler, ivec2(x0, y1), 0).rgb,
-        texelFetch(skyLutSampler, ivec2(x1, y1), 0).rgb,
+        texelFetch(skySampler, ivec2(x0, y1), 0).rgb,
+        texelFetch(skySampler, ivec2(x1, y1), 0).rgb,
         blend.x
     );
 

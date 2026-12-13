@@ -44,6 +44,12 @@ uint hash3(in ivec3 c) {
     return hash2(uvec2(hash2(uvec2(uint(c.x), uint(c.y))), uint(c.z)));
 }
 
+float hash31(in vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
 float hash13i(in ivec3 c) {
     uint state = uint(c.x) + 0x9e3779b9u;
     pcg(state);
@@ -66,6 +72,9 @@ uint randInt(in uvec2 pixel, in uvec2 resolution, in uint frameIndex) {
     return seed;
 }
 
+vec3 rand3(inout uint seed) {
+    return vec3(rand(seed), rand(seed), rand(seed));
+}
 
 float valueNoise(in vec3 p) {
     ivec3 i = ivec3(floor(p));

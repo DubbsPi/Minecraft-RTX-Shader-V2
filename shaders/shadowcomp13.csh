@@ -21,7 +21,10 @@
         if (s >= RT_SECTION_COUNT) return;
 
         if (i == 0u || (keys[i - 1u] >> 18u) != s) TriCounter.sectionRange[s].x = i;
-        if (i + 1u == n || (keys[i + 1u] >> 18u) != s) TriCounter.sectionRange[s].y = i + 1u;
+        if (i + 1u == n || (keys[i + 1u] >> 18u) != s) {
+            TriCounter.sectionRange[s].y = i + 1u;
+            atomicOr(TriCounter.sectionOccupied[s >> 5u], 1u << (s & 31u));
+        }
     }
 #else
     void main() {}

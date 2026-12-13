@@ -20,5 +20,6 @@ void main() {
             TriCounter.captureFlag = 1u;
         }
         if (i < RT_SECTION_COUNT) TriCounter.sectionRange[i] = uvec2(0u);
+        if (i < RT_OCC_WORDS) TriCounter.sectionOccupied[i] = 0u;
     #endif
 }

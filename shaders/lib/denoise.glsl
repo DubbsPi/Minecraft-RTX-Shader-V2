@@ -12,8 +12,9 @@ bool hasTranslucentSurface(in ivec2 px) {
 }
 
 vec3 getDenoiseNormal(in ivec2 px) {
-    vec3 translucentNormal = texelFetch(colortex6, px, 0).xyz;
-    return hasTranslucentSurface(px)? normalize(translucentNormal) : getNormal(px);
+    return hasTranslucentSurface(px)
+        ? normalize(texelFetch(colortex6, px, 0).xyz * 2.0 - 1.0)
+        : getNormal(px);
 }
 
 float getDenoiseDepth(in ivec2 px) {
