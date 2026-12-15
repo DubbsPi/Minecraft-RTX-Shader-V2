@@ -13,13 +13,14 @@ const int colortex4Format = RGBA16F;  // Reflections
 const int colortex5Format = RGBA16F;  // Translucent tint
 const int colortex6Format = RGBA16F;  // Translucent normals
 const int colortex7Format = RG16F;    // Reflection depth
-const int colortex11Format = RGBA16F; // Scene accum
-const int colortex12Format = RGBA16F; // Scene data accum
+const int colortex11Format = RGBA16F; // Sun/moon shadows
+const int colortex12Format = RGBA16F; // Ambient lighting
+const int colortex13Format = RGBA16F; // Block shadows
+const int colortex14Format = RGBA16F; // Block lighting
 */
 
-
 const bool colortex11Clear = false;
-const bool colortex12Clear = false;
+const bool colortex13Clear = false;
 
 const bool oldHandLight = false;
 
@@ -188,6 +189,12 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 #define SCENE_NORMAL_TOL 0.96
 #define SCENE_CLAMP_RESET 4.0
 
+#define SHADOW_MAX_LEN 48.0
+#define SHADOW_GAMMA 4.0
+#define SHADOW_SIGMA_FLOOR 0.1
+#define SHADOW_NORMAL_TOL 0.96
+#define SHADOW_CLAMP_RESET 8.0
+
 
 // RTX features
 #define RTX_FEATURES
@@ -196,7 +203,7 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 #define RTX_REFRACTION
 
 #define USE_SUBGROUPS
-//#define BVH_REUSE
+#define BVH_REUSE
 //#define SS_REFRACTION_FIRST
 //#define SSR_FIRST
 
@@ -245,6 +252,8 @@ const vec2 WATER_FINE_SCROLL = vec2(0.22, -0.30);
 #elif RT_RADIUS == 18
     #define MAX_DIST 288.0
 #endif
+
+bool inRTRange(in vec3 feetPos) { return all(lessThan(abs(feetPos), vec3(MAX_DIST))); }
 
 
 #define ACTUAL_MAX_DIST min(MAX_DIST, far)
@@ -301,25 +310,21 @@ const float RT_TIE_EPSILON = 1e-4;
 #if MAX_QUADS == 4194304
     #define MAX_QUADS_OVER_4096 1024
 #elif MAX_QUADS == 2359296
-    #define MAX_QUADS_OVER_4096 512
+    #define MAX_QUADS_OVER_4096 576
 #elif MAX_QUADS == 1048576
     #define MAX_QUADS_OVER_4096 256
 #elif MAX_QUADS == 589824
-    #define MAX_QUADS_OVER_4096 128
+    #define MAX_QUADS_OVER_4096 144
 #elif MAX_QUADS == 262144
     #define MAX_QUADS_OVER_4096 64
 #endif
 
 
 //#define VERTEX_COUNT_DEBUG
-//#define RADIX_SORT_DEBUG
-//#define BVH_DEBUG
-#define TRACE_DEBUG 0 // [0 1 2]
-//#define ENTITY_ATLAS_DEBUG
 //#define VERTEX_HASH_DEBUG
-//#define DEBUG_RT_CULL
 //#define BVH_REUSE_DEBUG
-//#define RTX_LIGHTING_DEBUG
+//#define SHADOW_ACCUM_DEBUG
+//#define EMISSIVE_COUNT_DEBUG
 
 #ifdef TRACE_WATER
 #endif

@@ -13,8 +13,10 @@ uniform sampler2D colortex7;  // reflection depth
 uniform sampler2D colortex8;  // texture atlas
 uniform sampler2D colortex9;  // normal atlas
 uniform sampler2D colortex10; // specular atlas
-uniform sampler2D colortex11; // scene accum
-uniform sampler2D colortex12; // scene data accum
+uniform sampler2D colortex11; // current shadows
+uniform sampler2D colortex12; // ambient lighting
+uniform sampler2D colortex13; // block shadows
+uniform sampler2D colortex14; // block lighting
 
 uniform sampler2D depthtex0;
 uniform sampler2D depthtex1;
@@ -31,6 +33,16 @@ uniform isampler2D triangleTestSampler;
 
 uniform sampler2D sceneAccumSampler;
 uniform sampler2D sceneAuxSampler;
+
+uniform sampler2D shadowAccumASampler;
+uniform sampler2D shadowAuxASampler;
+uniform sampler2D shadowAccumBSampler;
+uniform sampler2D shadowAuxBSampler;
+
+uniform sampler2D blockAccumASampler;
+uniform sampler2D blockAuxASampler;
+uniform sampler2D blockAccumBSampler;
+uniform sampler2D blockAuxBSampler;
 
 uniform sampler2D noisetex;
 
@@ -89,6 +101,8 @@ uniform float moonWashFactor;
 uniform float skyY0;
 uniform vec2 moonSpin;
 
+uniform bool even;
+
 
 #define viewSize vec2(viewWidth, viewHeight)
 
@@ -130,6 +144,9 @@ vec3 getNormal(in ivec2 px) {
 float getRoughness(in ivec2 px) {
     return sqrt(texelFetch(colortex3, px, 0).r);
 }
+
+
+bool isEmissive(in int blockId) { return (blockId >= 10032) && (blockId <= 10063); }
 
 
 #endif

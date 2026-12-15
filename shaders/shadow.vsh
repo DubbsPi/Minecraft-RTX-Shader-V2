@@ -4,6 +4,7 @@
 #include "lib/settings.glsl"
 #include "lib/shadow_util.glsl"
 #include "lib/waves.glsl"
+#include "lib/blocklights.glsl"
 
 #ifdef RTX_FEATURES
     #include "lib/vertex_util.glsl"
@@ -35,7 +36,8 @@ void main() {
     gl_Position = rawShadowClipPos;
     gl_Position.xyz = distortShadowClipPos(gl_Position.xyz);
 
-    vIsWater = (mc_Entity.x == 10001.0)? 1.0 : 0.0;
+    int blockId = int(mc_Entity.x);
+    vIsWater = (blockId == 10001)? 1.0 : 0.0;
 
 
     #ifdef RTX_FEATURES
@@ -46,11 +48,19 @@ void main() {
         vec2 lightmap = clamp((lm - 1.0 * 0.03125) * 1.06666666667, 0.0, 1.0);
 
         bool isOpaque = !isWater;
+    #endif
 
-        vec3 feetPos = vec3(0);
+    vec3 feetPos = vec3(0);
+    if (valid) {
+        vec3 shadowViewPos = (gl_ProjectionMatrixInverse * rawShadowClipPos).xyz;
+        feetPos = (gl_ModelViewMatrixInverse * vec4(shadowViewPos, 1)).xyz;
+    }
+
+    vec3 rel = feetPos + cameraPositionFract;
+    ivec3 blockPos = ivec3(floor(rel + at_midBlock.xyz * 0.015625)) + cameraPositionInt;
+
+    #ifdef RTX_FEATURES
         if (valid) {
-            vec3 shadowViewPos = (gl_ProjectionMatrixInverse * rawShadowClipPos).xyz;
-            feetPos = (gl_ModelViewMatrixInverse * vec4(shadowViewPos, 1)).xyz;
             vec3 world = feetPos + cameraPosition;
 
             #ifdef TRACE_WATER
@@ -65,4 +75,12 @@ void main() {
 
         #include "lib/vertex_write.glsl"
     #endif
+    
+
+    #ifdef RTX_FEATURES
+        if (corner == 0u && isEmissive(blockId))
+    #else
+        if ((gl_VertexID & 3) == 0 && isEmissive(blockId))
+    #endif
+        registerEmitter(blockPos, blockId - EMIT_ID_BASE);
 }

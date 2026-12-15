@@ -1,4 +1,3 @@
-#include "random.glsl"
 #include "common.glsl"
 
 
@@ -6,6 +5,7 @@ out vec2 texcoord;
 out vec2 lmcoord;
 out vec4 glcolor;
 out vec3 normal;
+out float fade;
 
 
 void main() {

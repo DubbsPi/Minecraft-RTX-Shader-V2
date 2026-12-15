@@ -49,6 +49,70 @@ uint sortNumTiles(in uint n) {
     return (n + SORT_TILE - 1u) / SORT_TILE;
 }
 
+uint sortInputCount() {
+#if defined BVH_REUSE && SORT_PASS > 0
+    return TriCounter.dirtyQuadCount;
+#else
+    return TriCounter.quadCount;
+#endif
+}
+
+bool sortItemIncluded(in uint i, in uint key) {
+#if defined BVH_REUSE && SORT_PASS == 0 && SORT_STAGE == 2
+    uint section = key >> 18u;
+    return section >= RT_SECTION_COUNT || TriCounter.sectionDirtyCount[section] != 0u;
+#elif defined BVH_REUSE && SORT_PASS == 0
+    uint section = key >> 18u;
+    return section >= RT_SECTION_COUNT || !sectionSortMatches(section);
+#else
+    return true;
+#endif
+}
+
+#if defined BVH_REUSE && SORT_PASS == 0 && SORT_STAGE == 1
+shared uvec2 sectionScan[1024];
+
+void scanSectionRanges() {
+    uint tid = gl_LocalInvocationID.x;
+    uvec2 base = uvec2(0u);
+
+    for (uint chunk = 0u; chunk < (RT_SECTION_COUNT + 1023u) / 1024u; ++chunk) {
+        uint start = chunk * 1024u;
+        uint section = start + tid;
+        uint count = (section < RT_SECTION_COUNT)? TriCounter.sectionCount[section] : 0u;
+        uint dirty = (section < RT_SECTION_COUNT && !sectionSortMatches(section))? count : 0u;
+
+        sectionScan[tid] = uvec2(count, dirty);
+        barrier();
+        for (uint offset = 1u; offset < 1024u; offset <<= 1u) {
+            uvec2 add = (tid >= offset)? sectionScan[tid - offset] : uvec2(0u);
+            barrier();
+            sectionScan[tid] += add;
+            barrier();
+        }
+
+        if (section < RT_SECTION_COUNT) {
+            uvec2 exclusive = base + sectionScan[tid] - uvec2(count, dirty);
+            TriCounter.sectionRange[section] = uvec2(exclusive.x, exclusive.x + count);
+            TriCounter.sectionDirtyRange[section] = uvec2(exclusive.y, exclusive.y + dirty);
+            TriCounter.sectionDirtyCount[section] = dirty;
+            if (count > 0u) {
+                atomicOr(TriCounter.sectionOccupied[section >> 5u], 1u << (section & 31u));
+            }
+        }
+
+        uint chunkSections = min(1024u, RT_SECTION_COUNT - start);
+        base += sectionScan[chunkSections - 1u];
+        barrier();
+    }
+
+    if (tid == 0u) {
+        TriCounter.validQuadCount = base.x;
+        TriCounter.dirtyValidQuadCount = base.y;
+    }
+}
+#endif
+
 
 uvec4 peerMask(in uint d, in bool valid) {
     #ifdef GL_NV_shader_subgroup_partitioned
@@ -81,7 +145,7 @@ uint laneBase(in uint tile) {
         void main() {
             if (TriCounter.captureFlag == 0u) return;
 
-            uint n = TriCounter.quadCount;
+            uint n = sortInputCount();
             uint numTiles = sortNumTiles(n);
             uint tile = gl_WorkGroupID.x;
             if (tile >= numTiles) return;
@@ -93,11 +157,23 @@ uint laneBase(in uint tile) {
             uint base = tile * SORT_TILE;
             for (uint r = 0u; r < SORT_ROUNDS; ++r) {
                 uint i = base + r * SORT_THREADS + tid;
-                if (i < n) atomicAdd(localHist[digitOf(srcKeys[i])], 1u);
+                bool valid = i < n;
+                uint key = valid? srcKeys[i] : 0u;
+                valid = valid && sortItemIncluded(i, key);
+                if (valid) {
+                    atomicAdd(localHist[digitOf(key)], 1u);
+                }
             }
             barrier();
 
             hist[tid * numTiles + tile] = localHist[tid];
+#if defined BVH_REUSE && SORT_PASS == 0
+            if (tid == 0u) {
+                uint tileDirty = 0u;
+                for (uint j = 0u; j < 256u; ++j) tileDirty += localHist[j];
+                atomicAdd(TriCounter.dirtyQuadCount, tileDirty);
+            }
+#endif
         }
     #elif SORT_STAGE == 1
         shared uint partial[1024];
@@ -106,7 +182,7 @@ uint laneBase(in uint tile) {
             if (TriCounter.captureFlag == 0u) return;
 
             uint tid = gl_LocalInvocationID.x;
-            uint numTiles = sortNumTiles(TriCounter.quadCount);
+            uint numTiles = sortNumTiles(sortInputCount());
             uint total = 256u * numTiles;
             uint chunk = (total + 1023u) / 1024u;
             uint b = min(tid * chunk, total);
@@ -130,6 +206,9 @@ uint laneBase(in uint tile) {
                 hist[i] = run;
                 run += c;
             }
+#if defined BVH_REUSE && SORT_PASS == 0
+            scanSectionRanges();
+#endif
         }
     #elif SORT_STAGE == 2
         shared uint binOffset[256];
@@ -139,7 +218,7 @@ uint laneBase(in uint tile) {
         void main() {
             if (TriCounter.captureFlag == 0u) return;
 
-            uint n = TriCounter.quadCount;
+            uint n = sortInputCount();
             uint numTiles = sortNumTiles(n);
             uint tile = gl_WorkGroupID.x;
             if (tile >= numTiles) return;
@@ -155,6 +234,7 @@ uint laneBase(in uint tile) {
                 bool valid = i < n;
                 uint key = valid? srcKeys[i] : 0u;
                 uint val = valid? srcVals[i] : 0u;
+                valid = valid && sortItemIncluded(i, key);
                 uint d = valid? digitOf(key) : 0xFFFFFFFFu;
 
                 digs[tid] = d;
@@ -180,7 +260,7 @@ uint laneBase(in uint tile) {
         void main() {
             if (TriCounter.captureFlag == 0u) return;
 
-            uint n = TriCounter.quadCount;
+            uint n = sortInputCount();
             uint numTiles = sortNumTiles(n);
             uint tile = gl_WorkGroupID.x;
             if (tile >= numTiles) return;
@@ -196,8 +276,9 @@ uint laneBase(in uint tile) {
             uint i0 = laneBase(tile);
             for (uint r = 0u; r < SORT_ROUNDS; ++r) {
                 uint i = i0 + r * gl_SubgroupSize;
-                bool valid = i < n;
-                uint d = valid? digitOf(srcKeys[i]) : 0u;
+                uint key = (i < n)? srcKeys[i] : 0u;
+                bool valid = i < n && sortItemIncluded(i, key);
+                uint d = valid? digitOf(key) : 0u;
 
                 uvec4 peers = peerMask(d, valid);
                 uint rank = popc4(peers & gl_SubgroupLtMask);
@@ -209,6 +290,16 @@ uint laneBase(in uint tile) {
             uint sum = 0u;
             for (uint s = 0u; s < numSg; ++s) sum += sgHist[s * 256u + tid];
             hist[tid * numTiles + tile] = sum;
+#if defined BVH_REUSE && SORT_PASS == 0
+            barrier();
+            sgHist[tid] = sum;
+            barrier();
+            if (tid == 0u) {
+                uint tileDirty = 0u;
+                for (uint j = 0u; j < 256u; ++j) tileDirty += sgHist[j];
+                atomicAdd(TriCounter.dirtyQuadCount, tileDirty);
+            }
+#endif
         }
     #elif SORT_STAGE == 1
         shared uint partial[1024];
@@ -217,7 +308,7 @@ uint laneBase(in uint tile) {
             if (TriCounter.captureFlag == 0u) return;
 
             uint tid = gl_LocalInvocationID.x;
-            uint numTiles = sortNumTiles(TriCounter.quadCount);
+            uint numTiles = sortNumTiles(sortInputCount());
             uint total = 256u * numTiles;
             uint chunk = (total + 1023u) / 1024u;
             uint b = min(tid * chunk, total);
@@ -241,6 +332,9 @@ uint laneBase(in uint tile) {
                 hist[i] = run;
                 run += c;
             }
+#if defined BVH_REUSE && SORT_PASS == 0
+            scanSectionRanges();
+#endif
         }
     #elif SORT_STAGE == 2
         shared uint sgOff[SORT_MAX_SG * 256u];
@@ -248,7 +342,7 @@ uint laneBase(in uint tile) {
         void main() {
             if (TriCounter.captureFlag == 0u) return;
 
-            uint n = TriCounter.quadCount;
+            uint n = sortInputCount();
             uint numTiles = sortNumTiles(n);
             uint tile = gl_WorkGroupID.x;
             if (tile >= numTiles) return;
@@ -264,8 +358,9 @@ uint laneBase(in uint tile) {
 
             for (uint r = 0u; r < SORT_ROUNDS; ++r) {
                 uint i = i0 + r * gl_SubgroupSize;
-                bool valid = i < n;
-                uint d = valid? digitOf(srcKeys[i]) : 0u;
+                uint key = (i < n)? srcKeys[i] : 0u;
+                bool valid = i < n && sortItemIncluded(i, key);
+                uint d = valid? digitOf(key) : 0u;
 
                 uvec4 peers = peerMask(d, valid);
                 uint rank = popc4(peers & gl_SubgroupLtMask);
@@ -289,6 +384,7 @@ uint laneBase(in uint tile) {
                 bool valid = i < n;
                 uint key = valid? srcKeys[i] : 0u;
                 uint val = valid? srcVals[i] : 0u;
+                valid = valid && sortItemIncluded(i, key);
                 uint d = digitOf(key);
 
                 uvec4 peers = peerMask(d, valid);

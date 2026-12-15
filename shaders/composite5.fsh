@@ -24,13 +24,14 @@ void main() {
     ivec2 px = ivec2(gl_FragCoord.xy);
     ivec2 maxP = ivec2(viewSize) - 1;
     vec4 c0 = texelFetch(colortex4, px, 0);
-    float depth = getDenoiseDepth(px);
+    vec4 translucentData = texelFetch(colortex6, px, 0);
+    float depth = getDenoiseDepth(px, translucentData);
     float rough = getDenoiseRoughness(px);
-    bool translucent = hasTranslucentSurface(px);
+    bool translucent = hasTranslucentSurface(translucentData);
 
     if (depth >= 1.0) { outRefl = c0; return; }
 
-    vec3 n = getDenoiseNormal(px);
+    vec3 n = getDenoiseNormal(px, translucentData);
     vec3 pos = getViewPos(texcoord, depth);
     float dist = length(pos);
     float lum0 = luma(c0.rgb);
@@ -50,14 +51,16 @@ void main() {
     for (int x = -2; x <= 2; x++) {
         ivec2 q = px + ivec2(x, y) * ATROUS_STEP;
         if (any(lessThan(q, ivec2(0))) || any(greaterThan(q, maxP))) continue;
-        if (hasTranslucentSurface(q) != translucent) continue;
+        vec4 translucentDataQ = texelFetch(colortex6, q, 0);
+        bool translucentQ = hasTranslucentSurface(translucentDataQ);
+        if (translucentQ != translucent) continue;
 
         vec4 cq = texelFetch(colortex4, q, 0);
-        float dq = getDenoiseDepth(q);
+        float dq = getDenoiseDepth(q, translucentDataQ);
         if (dq >= 1.0) continue;
 
         vec3 posq = getViewPos((vec2(q) + 0.5) / viewSize, dq);
-        float wN = pow(clamp(dot(n, getDenoiseNormal(q)), 0.0, 1.0), SIGMA_N);
+        float wN = pow(clamp(dot(n, getDenoiseNormal(q, translucentDataQ)), 0.0, 1.0), SIGMA_N);
         float wZ = exp(-abs(dot(n, posq - pos)) / (0.01 * dist + 0.02));
         float wL = exp(-abs(lum0 - luma(cq.rgb)) / sigmaL);
 

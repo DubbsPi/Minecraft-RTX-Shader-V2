@@ -11,10 +11,16 @@ layout(local_size_x = 256) in;
 
 
 #ifdef RTX_FEATURES
+#ifdef BVH_REUSE
+    layout(std430, binding = 8) restrict readonly buffer SortKeys { uint keys[]; };
+    #define VISIT_COUNT TriCounter.sortCacheRanks
+#else
     layout(std430, binding = 1) restrict readonly buffer SortKeys { uint keys[]; };
+    layout(std430, binding = 9) coherent buffer Visits { uint visitCount[]; };
+    #define VISIT_COUNT visitCount
+#endif
     layout(std430, binding = 4) restrict writeonly buffer Children { uvec2 childOf[]; };
     layout(std430, binding = 5) restrict writeonly buffer Parents { uint parentOf[]; };
-    layout(std430, binding = 9) restrict writeonly buffer Visits { uint visitCount[]; };   // radix scratch, free now
 #endif
 
 
@@ -44,10 +50,11 @@ void main() {
         int self = g - lo;
         uint base = 2u * uint(lo);
 
+        if (g < hi) VISIT_COUNT[uint(g)] = 0u;
+        if (sectionCacheMatches(s)) return;
+
         if (self == 0) parentOf[base] = RT_NONE;
         if (g == hi) return;
-
-        visitCount[uint(g)] = 0u;
 
         int d = (delta(g, g + 1) > delta(g, g - 1))? 1 : -1;
         int dmin = delta(g, g - d);

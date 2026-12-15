@@ -47,14 +47,6 @@ const uint RT_NONE = 0xFFFFFFFFu;
     layout(rgba32ui, binding = 2) uniform readonly restrict uimage2D bvhNodes;
 #endif
 
-#ifdef RT_BVH4
-    #if defined RT_WIDE_WRITE
-        layout(rgba32ui, binding = 5) uniform writeonly restrict uimage2D bvhWide;
-    #elif !defined RT_CAPTURE
-        layout(rgba32ui, binding = 5) uniform readonly restrict uimage2D bvhWide;
-    #endif
-#endif
-
 
 ivec2 rtQuadTexel(in uint q) {
     return ivec2(int(q % uint(RT_QUAD_ROW)), int(q / uint(RT_QUAD_ROW))) * 2;
@@ -113,12 +105,11 @@ void rtDecodeBox(in uvec2 w, out vec3 bmin, out vec3 bmax) {
 
 
 // Section grid
-int rtMod(in int a, in int b) { return ((a % b) + b) % b; }
-
 uint rtSectionSlot(in ivec3 s) {
     ivec3 g = ivec3(2 * RT_RADIUS + 1, RT_SECTIONS_Y, 2 * RT_RADIUS + 1);
-    ivec3 w = ivec3(rtMod(s.x, g.x), rtMod(s.y - RT_MIN_SECTION_Y, g.y), rtMod(s.z, g.z));
-    return uint(w.x + g.x * (w.y + g.y * w.z));
+    ivec3 d = s - (cameraPositionInt >> 4);
+    int ly = s.y - RT_MIN_SECTION_Y;
+    return uint((d.x + RT_RADIUS) + g.x * (ly + g.y * (d.z + RT_RADIUS)));
 }
 
 uint rtSectionSlotChecked(in ivec3 s) {

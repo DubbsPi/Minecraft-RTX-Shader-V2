@@ -20,6 +20,14 @@ uint spread6(in uint v) {
     return v;
 }
 
+uint hashKey(in uint x) {
+    x ^= x >> 16u;
+    x *= 0x7FEB352Du;
+    x ^= x >> 15u;
+    x *= 0x846CA68Bu;
+    return x ^ (x >> 16u);
+}
+
 
 void main() {
     uint i = gl_GlobalInvocationID.x;
@@ -45,6 +53,15 @@ void main() {
     uvec3 q = uvec3(clamp((c + 2.0) * (64.0 / 20.0), 0.0, 63.0));
     uint morton = spread6(q.x) | (spread6(q.y) << 1u) | (spread6(q.z) << 2u);
 
-    keys[i] = bad? 0xFFFFFFFFu : ((s0 << 18u) | morton);
+    uint key = bad? 0xFFFFFFFFu : ((s0 << 18u) | morton);
+    keys[i] = key;
     vals[i] = i;
+#ifdef BVH_REUSE
+    if (!bad) {
+        atomicAdd(TriCounter.sectionCount[s0], 1u);
+        atomicXor(TriCounter.sectionHashes[s0], (morton ^ (morton >> 16u)) & 0xFFFFu);
+        atomicAdd(TriCounter.sectionSortHashes[s0].x, hashKey(key));
+        atomicXor(TriCounter.sectionSortHashes[s0].y, hashKey(key ^ 0x9E3779B9u));
+    }
+#endif
 }

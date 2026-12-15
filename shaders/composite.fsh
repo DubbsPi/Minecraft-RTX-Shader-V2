@@ -9,14 +9,18 @@
 #include "lib/shadow_util.glsl"
 #include "lib/sky.glsl"
 #include "lib/pbr.glsl"
-#include "lib/lighting.glsl"
 
 
 in vec2 texcoord;
 
-/* RENDERTARGETS: 0,4 */
+#include "lib/lighting.glsl"
+
+
+/* RENDERTARGETS: 0,4,12,14 */
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 reflWeight;
+layout(location = 2) out vec4 outAmbient;
+layout(location = 3) out vec4 outBlock;
 
 
 void main() {
@@ -27,6 +31,8 @@ void main() {
 
     vec3 color = vec3(0);
     reflWeight = vec4(0);
+    vec3 ambient = vec3(0);
+    vec3 blockDirect = vec3(0);
 
     vec3 NDCPos = vec3(texcoord, depth) * 2.0 - 1.0;
     vec3 viewPos = projectAndDivide(gbufferProjectionInverse, NDCPos);
@@ -44,7 +50,7 @@ void main() {
         #endif
 
         vec3 spaceDir = moonRelativeDirection(rayDirWorld);
-        color = sampleSky(rayDirWorld, spaceDir, src.rgb, useVanilla);
+        ambient = sampleSky(rayDirWorld, spaceDir, src.rgb, useVanilla);
     } else {
         vec3 albedo = pow(max(src.rgb, vec3(0)), vec3(2.2));
         vec3 N = normalize(texture(colortex1, texcoord).xyz * 2.0 - 1.0);
@@ -55,9 +61,11 @@ void main() {
         color = getLighting(
             albedo, N, viewPos,
             lightmap, mat, rngState,
-            reflWeight
+            reflWeight, ambient, blockDirect
         );
     }
 
     outColor = vec4(color, 1);
+    outAmbient = vec4(ambient, 1);
+    outBlock = vec4(blockDirect, 1);
 }

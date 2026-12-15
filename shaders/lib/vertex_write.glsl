@@ -36,13 +36,15 @@ uint quadSlot = vertexIndex >> 2u;
 uint corner = vertexIndex & 3u;
 
 if (doWrite && quadSlot < uint(MAX_QUADS)) {
-    vec3 rel = feetPos + cameraPositionFract;
-    ivec3 block = ivec3(floor(rel + at_midBlock.xyz * (1.0 / 64.0))) + cameraPositionInt;
-    ivec3 section = block >> 4;
+    ivec3 section = blockPos >> 4;
     vec3 local = rel + vec3(cameraPositionInt - (section << 4));
 
     uint slot = rtSectionSlotChecked(section);
     uint flagBits = (corner == 0u)? ((isOpaque? 1u : 0u) | (isWater? 2u : 0u)) : 0u;
+    if (slot < RT_SECTION_COUNT && corner == 0u) {
+        uint toBeHashed = uint(at_midBlock.x + at_midBlock.y * 1259.3 + at_midBlock.z * 7915.5) & 0xFFFFu;
+        atomicXor(TriCounter.sectionHashes[slot], toBeHashed);
+    }
 
     uvec3 p = rtPackLocal(local);
     ivec2 base = rtQuadTexel(quadSlot) + rtCornerOffset(corner);

@@ -1,6 +1,18 @@
 #version 430 compatibility
 
 #include "lib/common.glsl"
+#include "lib/settings.glsl"
+
+
+#ifdef VERTEX_COUNT_DEBUG
+    #include "lib/vertex_util.glsl"
+#endif
+#ifdef VERTEX_HASH_DEBUG
+    #include "lib/vertex_util.glsl"
+#endif
+#ifdef EMISSIVE_COUNT_DEBUG
+    #include "lib/blocklights.glsl"
+#endif
 
 
 in vec2 texcoord;
@@ -50,6 +62,29 @@ void main() {
     float dither = bayerDither(gl_FragCoord.xy);
     const float ditherDepth = 1.0 / 255.0;
     color += dither * ditherDepth;
+
+    #ifdef VERTEX_COUNT_DEBUG
+        if (texcoord.y < 0.02) {
+            float xLevel = float(TriCounter.vertexCount) / float(MAX_QUADS) * 0.25;
+            if (texcoord.x < xLevel) color = vec3(xLevel, 1.0 - xLevel, 0);
+            else color *= 0.5;
+        }
+    #endif
+    #ifdef VERTEX_HASH_DEBUG
+        uint i = uint(gl_FragCoord.x) % uint(viewWidth) + uint(gl_FragCoord.y * viewWidth);
+        i /= 8;
+        if (i < 15000) color = unpackUnorm4x8(TriCounter.sectionHashes[i] & 0xFFFFu).rgb;
+    #endif
+    #ifdef SHADOW_ACCUM_DEBUG
+        color = texture(colortex11, texcoord).rgb;
+    #endif
+    #ifdef EMISSIVE_COUNT_DEBUG
+        if (texcoord.y < 0.02) {
+            float xLevel = sqrt(float(Lights.lightCount) / float(MAX_LIGHTS));
+            if (texcoord.x < xLevel) color = vec3(xLevel, 1.0 - xLevel, 0);
+            else color *= 0.5;
+        }
+    #endif
 
     outColor = vec4(color, 1);
 }
